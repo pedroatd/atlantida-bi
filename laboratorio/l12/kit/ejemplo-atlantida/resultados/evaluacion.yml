@@ -1,0 +1,45 @@
+# Resultados de la entrega de ejemplo: la acción que propone (A8) y su evaluación.
+#
+# A8 es una propuesta: hipotética, con una ventana posterior al periodo evaluado y al histórico de
+# la plataforma, así que no hay datos con los que evaluarla. La evaluación de abajo es ilustrativa
+# (ilustrativa: true): enseña la forma de una evaluación completa, con cifras ficticias, que no son
+# resultados de Atlántida.
+#
+# No hay ninguna evaluación de las acciones de la definición. En la parte guiada del capítulo
+# añades aquí el diseño de la evaluación de A2, como plan (estado: plan), sin estimación.
+propuestas:
+  - id: A8
+    nombre: Oferta de servicios del hotel antes de la llegada
+    objetivos: [O1]
+    responsable: dir_hotel
+    kpi_exito: trevpar
+    criterio_exito: {tipo: variacion_relativa, sentido: al_menos, meta: 0.03}
+    guardarrailes:
+      - {kpi: goppar, papel: guardarrail, comparacion: {tipo: variacion_relativa, sentido: al_menos, meta: 0}}
+    ventana_dias: 90
+    inicio: 2026-06-01
+    metodo_evaluacion: diferencias_en_diferencias
+
+evaluaciones:
+  - accion: A8
+    estado: evaluada
+    medida: TRevPAR de cada hotel en los 90 días de la ventana, frente a la misma ventana del año anterior
+    tratado: un hotel de cada pareja de tipología (sol y playa, todo incluido, urbano y rural), por sorteo
+    control: el otro hotel de cada pareja
+    inicio: 2026-06-01
+    ventana_dias: 90
+    metodo: diferencias_en_diferencias
+    comprobaciones: [tendencias_paralelas, placebo, sensibilidad]
+    notas_diseno: "Sin sin_contaminacion: A3 no tiene fecha de fin, abarca toda la cadena y puede seguir activa en la ventana, así que toca a los dos hoteles de cada pareja; la diferencia por parejas descuenta solo lo que tienen en común, y la sensibilidad repite la estimación para verlo. Las demás acciones sin fecha de fin se revisan igual cuando se haga el sorteo."
+    estimacion: -0.63
+    unidad: EUR de TRevPAR por habitación disponible
+    intervalo: [-3.09, 1.83]
+    concluyente: null
+    motivo_concluyente: hay 10 fechas placebo y la regla del cap. 20 pide al menos 20; además, la estimación no supera dos veces la mayor de la tendencia previa y el error placebo
+    tendencia_previa: -0.72
+    error_placebo: 1.23
+    n_placebos: 10
+    ilustrativa: true
+    verdad: no_disponible
+    motivo: "el ejemplo no trae datos sintéticos propios, así que no hay un verdad.json con el que comparar; la evaluación se juzga por su método y sus comprobaciones"
+    explicacion: "Con 10 fechas placebo, menos de las 20 que pide la regla del cap. 20, no se puede decir si es concluyente, y la estimación no supera dos veces la mayor de la tendencia previa y el error placebo. El intervalo es la banda de la regla, como en el kit del L11 (la estimación ± 2 veces la mayor de la tendencia previa y el error placebo; no es un intervalo de confianza): contiene el 0, y hay solo tres hoteles por grupo."

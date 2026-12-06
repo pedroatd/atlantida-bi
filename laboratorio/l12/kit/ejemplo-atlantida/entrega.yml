@@ -1,0 +1,93 @@
+# Entrega de ejemplo del proyecto final (laboratorio L12) sobre Atlántida Hoteles. Es la forma de
+# una entrega completa, no un proyecto que copiar: el tuyo es tu propio caso. make ejemplo la copia
+# a DESTINO, añade definicion/definicion.yml (la definición de Atlántida de tu clon de la
+# plataforma) y los dos PDF del libro; después, make comprobar ENTREGA=… la comprueba.
+#
+# El código de la plataforma no está aquí: es el de tu clon de atlantida-bi, que el kit no puede
+# comprobar (piezas externas, con un AVISO cada una).
+version: 1
+autor: Equipo docente del curso
+proyecto: Atlántida Hoteles, seguimiento de los objetivos del año evaluado
+
+piezas:
+  documento: documento
+  transparencias: transparencias
+  definicion: definicion/definicion.yml
+  sinteticos: null
+  originales: fuentes/LEEME.md
+  evaluacion: resultados/evaluacion.yml
+  codigo:
+    carga:
+      externo: https://github.com/pedroatd/atlantida-bi
+      carpeta: platform/el
+      version: edición del alumnado, etapa vigente
+    transformacion:
+      externo: https://github.com/pedroatd/atlantida-bi
+      carpeta: platform/dbt
+      version: edición del alumnado, etapa vigente
+    orquestacion:
+      externo: https://github.com/pedroatd/atlantida-bi
+      carpeta: platform/orchestration
+      version: edición del alumnado, etapa vigente
+    ia: null
+    cuadro_de_mando: null
+
+preguntas:
+  - id: P1
+    texto: ¿Alcanza la cadena en el año evaluado la meta de RevPAR de O1 sin incumplir sus guardarraíles de GOPPAR y ADR?
+    actor: direccion
+    decision: si mantiene o revisa la política de precios y de costes del año siguiente
+    objetivo: O1
+    kpis: [revpar, goppar, adr]
+    columnas: [stay_night.room_revenue, stay_night.stay_date, room.room_id, folio_charge.amount, cost_entry.amount]
+    respuesta: >-
+      En el año base, el RevPAR de la cadena fue de 86,38 €: una ocupación del 84,5 % por un ADR
+      de 102,26 €. La meta de O1 (subir al menos un 8 %) lo lleva a 93,29 €, con un GOPPAR de al
+      menos 43,13 € y un ADR de al menos 99,19 € (que no baje más de un 3 %). Pendiente de datos
+      del año evaluado: se medirá con kpi_periodo al cierre de diciembre, con el corte y el método
+      de la tabla de objetivos, y se descompondrá en ocupación y ADR como el año base.
+    evidencia: documento, secciones 1.4 (lo que muestra el año base) y 4.1 (tabla de objetivos)
+  - id: P2
+    texto: ¿Alcanza la cadena la meta de cuota de venta directa de O2 y baja el coste de adquisición por reserva neta, sin perder ocupación ni margen?
+    actor: marketing
+    decision: qué parte del presupuesto de marketing dedica a la web propia el año siguiente
+    objetivo: O2
+    kpis: [cuota_directa, cac_reserva_neta]
+    columnas: [stay_night.reservation_id, reservation.channel_id, channel.channel_type, cost_entry.amount, cost_entry.category, reservation.status]
+    respuesta: >-
+      En el año base, el 22,24 % de las noches vendidas de la cadena llegó por el canal directo, y
+      el coste de adquisición fue de 121,10 € por reserva neta. La meta de O2 pide una cuota
+      directa del 30 % (7,76 puntos más) y un coste un 10 % menor, de 108,99 €, sin que la
+      ocupación baje más de 2 puntos ni baje el GOPPAR. Pendiente de datos del año evaluado: se
+      medirá con kpi_periodo al cierre de diciembre (el coste de adquisición, con el estado de las
+      reservas leído un mes después), con el método de la tabla de objetivos.
+    evidencia: documento, sección 4.1 (tabla de objetivos)
+  - id: P3
+    texto: ¿Baja la tasa de cancelación OTA hasta la meta de O3 y se reduce el ingreso perdido neto por cancelación, sin perder ocupación?
+    actor: revenue
+    decision: qué condiciones de depósito y de cancelación fija por canal el año siguiente
+    objetivo: O3
+    kpis: [tasa_cancelacion_ota, ingreso_perdido_neto]
+    columnas: [reservation.arrival_date, reservation.status, reservation.total_amount, cancellation.reason, cancellation.penalty_amount, channel.channel_type]
+    respuesta: >-
+      En el año base, se canceló el 26,05 % de las reservas OTA con llegada en el año, y el
+      ingreso perdido neto fue el 12,59 % del ingreso reservado. La meta de O3 pide bajar la
+      cancelación OTA al 18 % (8,05 puntos menos) y el ingreso perdido un 25 %, hasta el 9,44 %,
+      sin que la ocupación baje más de 2 puntos. Pendiente de datos del año evaluado: se medirá
+      con kpi_periodo al cierre de diciembre, por cohorte de llegada, con el método de la tabla de
+      objetivos.
+    evidencia: documento, sección 4.1 (tabla de objetivos)
+  - id: P4
+    texto: ¿Alcanza la cadena la meta de NPS de O4 y sube la tasa de repetición, sin que ningún aspecto de las reseñas pase más días en rojo que su guardarraíl?
+    actor: dir_hotel
+    decision: en qué mejoras de servicio y de mantenimiento invierte el año siguiente
+    objetivo: O4
+    kpis: [nps, tasa_repeticion, dias_max_aspecto_en_rojo]
+    columnas: [review.recommend, review.posted_at, review.hotel_id, reservation_guest.guest_id, stay_night.stay_date]
+    respuesta: >-
+      En el año base, el NPS de la cadena fue de 38,91 puntos y repitió el 12,65 % de los
+      huéspedes. La meta de O4 pide un NPS de 45 (6,09 puntos más) y una repetición un 10 % mayor,
+      del 13,92 %, sin que ningún aspecto de las reseñas pase más de 30 días en rojo (en el año
+      base, 0). Pendiente de datos del año evaluado: se medirá con kpi_periodo al cierre de
+      diciembre, con el método de la tabla de objetivos.
+    evidencia: documento, sección 4.1 (tabla de objetivos)

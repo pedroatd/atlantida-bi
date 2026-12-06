@@ -1,0 +1,188 @@
+# Documento de definición de tu proyecto (laboratorio L12): quién decide, con qué KPI, qué
+# objetivos mide y qué acciones evalúa. Es un subconjunto del formato de
+# platform/definicion/atlantida.yml: la definición de un sistema de BI (cap. 3, «Cómo se define
+# un sistema de BI»), el caso de Atlántida como modelo completo (cap. 4, «Caso Atlántida
+# Hoteles») y las métricas base y los KPI de la capa semántica (cap. 10, «Capa semántica y
+# métricas como código»). Amplía la plantilla de métricas y KPI que ya conoces sin renombrar nada.
+#
+# Sustituye cada COMPLETA y comprueba con el kit (make comprobar). Copia un bloque de la lista
+# para añadir otro actor, métrica, KPI, objetivo o acción. Las claves que el kit no conoce se
+# ignoran: puedes añadir las tuyas. Las unidades y las frecuencias son texto libre.
+#
+# Cadena de trazabilidad: medida (tabla.columna) -> métrica base -> KPI -> criterio de un
+# objetivo -> acción. Cada id se escribe una sola vez en todo el documento.
+#
+# Al final tienes un ejemplo completo de otro dominio, para ver la forma (no lo copies).
+
+organizacion: COMPLETA
+periodo_base: COMPLETA        # el año de referencia de las líneas base: un año entero, p. ej. 2030
+periodo_evaluado: COMPLETA    # el año que evalúas (entero, posterior al base); las acciones empiezan en él
+
+# Actores (cap. 3): quién usa el sistema y qué KPI consulta.
+#   nivel: estrategico, tactico, operativo o soporte
+actores:
+  - id: COMPLETA
+    nombre: COMPLETA
+    nivel: COMPLETA
+    frecuencia: COMPLETA      # cada cuánto decide: diaria, semanal, mensual…
+    necesidad: COMPLETA
+    kpis: [COMPLETA]          # ids de la sección kpis
+
+# Métricas base (cap. 10): agregados de las columnas de tus tablas para un periodo.
+#   medidas: columnas que usa, como tabla.columna
+#   agregacion dice cómo se combinan entre periodos y entre miembros de una dimensión:
+#     suma       aditiva: se suma
+#     distintos  recuento de entidades distintas: se recalcula sobre el conjunto, no se suma
+#     maximo     se toma el máximo
+#     publicado  valor de un informe externo: se usa tal cual o ponderado, nunca se suma
+metricas_base:
+  - id: COMPLETA
+    nombre: COMPLETA
+    formula: COMPLETA         # en palabras: qué se cuenta o se suma, con qué filtro y qué fecha
+    medidas: [COMPLETA]
+    unidad: COMPLETA
+    agregacion: COMPLETA
+
+# KPI (caps. 4 y 10): cocientes o diferencias de métricas base, calculados siempre al final
+# (cociente de sumas, nunca media de cocientes).
+#   formula: solo ids de métricas base (y la función max); metricas: exactamente esas mismas
+#   sentido: subir o bajar (qué dirección es buena) o neutro (de diagnóstico)
+#   propietario: el actor de negocio que responde de la definición; está entre sus actores
+kpis:
+  - id: COMPLETA
+    nombre: COMPLETA
+    definicion: COMPLETA
+    formula: COMPLETA
+    metricas: [COMPLETA]
+    unidad: COMPLETA
+    sentido: COMPLETA
+    actores: [COMPLETA]
+    propietario: COMPLETA
+    latencia: COMPLETA        # cuándo está disponible el dato, p. ej. «D-1, a las 08:00»
+
+# Objetivos (caps. 3 y 4): criterios de éxito compuestos.
+#   papel principal: mide el objetivo; los pesos de los principales suman 1
+#   papel guardarrail: lo que no debe empeorar mientras se consigue (sin peso)
+#   comparacion.tipo: variacion_relativa (0.10 = un 10 %), variacion_absoluta o umbral
+#   comparacion.sentido: al_menos o como_maximo
+#   linea_base: el valor de cada KPI de los criterios en periodo_base (sin ella, la meta no
+#   tiene con qué compararse), calculado con tus datos; si no cubren ese año, el nivel que
+#   sembraste en tu generador de sintéticos (dilo así en el documento)
+objetivos:
+  - id: COMPLETA
+    verbo: COMPLETA
+    enunciado: COMPLETA
+    responsable: COMPLETA     # un actor
+    linea_base:
+      COMPLETA: COMPLETA      # un KPI de los criterios: su valor; una línea por KPI
+    criterios:
+      - kpi: COMPLETA
+        papel: principal
+        peso: COMPLETA
+        comparacion: {tipo: COMPLETA, sentido: COMPLETA, meta: COMPLETA}
+      - kpi: COMPLETA
+        papel: guardarrail
+        comparacion: {tipo: COMPLETA, sentido: COMPLETA, meta: COMPLETA}
+
+# Acciones (caps. 3 y 4): qué se hace para mover un objetivo y cómo se sabrá si ha funcionado.
+#   inicio: dentro de periodo_evaluado. Una acción nueva, posterior, es una propuesta y va en
+#   resultados/evaluacion.yml
+#   metodo_evaluacion: antes_despues, grupo_control o diferencias_en_diferencias
+acciones:
+  - id: COMPLETA
+    nombre: COMPLETA
+    objetivos: [COMPLETA]
+    disparador: COMPLETA      # qué dato hace que se decida la acción
+    descripcion: COMPLETA
+    responsable: COMPLETA     # un actor
+    kpi_exito: COMPLETA
+    criterio_exito: {tipo: COMPLETA, sentido: COMPLETA, meta: COMPLETA}
+    guardarrailes:
+      - kpi: COMPLETA
+        papel: guardarrail
+        comparacion: {tipo: COMPLETA, sentido: COMPLETA, meta: COMPLETA}
+    ventana_dias: COMPLETA    # días de evaluación desde el inicio
+    inicio: COMPLETA          # AAAA-MM-DD
+    metodo_evaluacion: COMPLETA
+
+# --- Ejemplo: Café Duna (inventado; datos de 2031) ---
+# organizacion: Café Duna (ejemplo inventado)
+# periodo_base: 2030
+# periodo_evaluado: 2031
+# actores:
+#   - id: direccion
+#     nombre: Dirección
+#     nivel: estrategico
+#     frecuencia: mensual
+#     necesidad: Si la tienda en línea crece sin perder margen
+#     kpis: [ticket_medio, pedidos_por_cliente]
+#   - id: marketing
+#     nombre: Marketing
+#     nivel: tactico
+#     frecuencia: semanal
+#     necesidad: A quién escribir y cuándo para que vuelva a comprar
+#     kpis: [ticket_medio, pedidos_por_cliente]
+# metricas_base:
+#   - id: ingreso_pedidos
+#     nombre: Ingreso de los pedidos
+#     formula: Σ importe de las líneas de los pedidos no cancelados con fecha de pedido en el periodo
+#     medidas: [lineas_pedido.cantidad, lineas_pedido.precio_unitario_centimos, lineas_pedido.descuento_pct, pedidos.estado, pedidos.creado_en]
+#     unidad: eur
+#     agregacion: suma
+#   - id: pedidos
+#     nombre: Pedidos
+#     formula: conteo de pedidos no cancelados con fecha de pedido en el periodo
+#     medidas: [pedidos.id, pedidos.estado, pedidos.creado_en]
+#     unidad: pedidos
+#     agregacion: suma
+#   - id: clientes_compradores
+#     nombre: Clientes compradores
+#     formula: conteo de cliente_id distintos con al menos un pedido no cancelado en el periodo
+#     medidas: [pedidos.cliente_id, pedidos.estado, pedidos.creado_en]
+#     unidad: clientes
+#     agregacion: distintos
+# kpis:
+#   - id: ticket_medio
+#     nombre: Ticket medio
+#     definicion: Importe medio de un pedido no cancelado.
+#     formula: ingreso_pedidos / pedidos
+#     metricas: [ingreso_pedidos, pedidos]
+#     unidad: eur
+#     sentido: subir
+#     actores: [direccion, marketing]
+#     propietario: marketing
+#     latencia: D-1, a las 08:00
+#   - id: pedidos_por_cliente
+#     nombre: Pedidos por cliente
+#     definicion: Número medio de pedidos de cada cliente comprador en el periodo.
+#     formula: pedidos / clientes_compradores
+#     metricas: [pedidos, clientes_compradores]
+#     unidad: ratio
+#     sentido: subir
+#     actores: [direccion, marketing]
+#     propietario: marketing
+#     latencia: mensual, el día 2
+# objetivos:
+#   - id: O1
+#     verbo: Aumentar
+#     enunciado: Aumentar la repetición de compra de la tienda en línea
+#     responsable: direccion
+#     linea_base: {pedidos_por_cliente: 1.4, ticket_medio: 24.5}
+#     criterios:
+#       - {kpi: pedidos_por_cliente, papel: principal, peso: 1.0, comparacion: {tipo: variacion_relativa, sentido: al_menos, meta: 0.10}}
+#       - {kpi: ticket_medio, papel: guardarrail, comparacion: {tipo: variacion_relativa, sentido: al_menos, meta: -0.05}}
+# acciones:
+#   - id: A1
+#     nombre: Aviso de reposición por correo
+#     objetivos: [O1]
+#     disparador: Los pedidos por cliente no crecen y muchos clientes compran una sola vez.
+#     descripcion: Un correo recuerda reponer el café a los 30 días de cada pedido.
+#     responsable: marketing
+#     kpi_exito: pedidos_por_cliente
+#     criterio_exito: {tipo: variacion_relativa, sentido: al_menos, meta: 0.05}
+#     guardarrailes:
+#       - {kpi: ticket_medio, papel: guardarrail, comparacion: {tipo: variacion_relativa, sentido: al_menos, meta: -0.05}}
+#     ventana_dias: 90
+#     inicio: 2031-03-01
+#     metodo_evaluacion: grupo_control
+# --- Fin del ejemplo ---

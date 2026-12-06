@@ -1,0 +1,38 @@
+# Ficha del proyecto de ejemplo (la del laboratorio L0). Las preguntas son las de entrega.yml.
+version: 1
+nombre: Atlántida Hoteles, seguimiento de los objetivos del año evaluado
+dominio: cadena hotelera ficticia de seis hoteles en Canarias (caso del libro)
+responsable: Equipo docente del curso
+preguntas:
+  - ¿Alcanza la cadena en el año evaluado la meta de RevPAR de O1 sin incumplir sus guardarraíles de GOPPAR y ADR?
+  - ¿Alcanza la cadena la meta de cuota de venta directa de O2 y baja el coste de adquisición por reserva neta, sin perder ocupación ni margen?
+  - ¿Baja la tasa de cancelación OTA hasta la meta de O3 y se reduce el ingreso perdido neto por cancelación, sin perder ocupación?
+  - ¿Alcanza la cadena la meta de NPS de O4 y sube la tasa de repetición, sin que ningún aspecto de las reseñas pase más días en rojo que su guardarraíl?
+actores:
+  - nombre: Dirección general
+    decisiones: [si mantiene o revisa la política de precios y de costes del año siguiente]
+  - nombre: Dirección de marketing
+    decisiones: [qué parte del presupuesto de marketing dedica a la web propia el año siguiente]
+  - nombre: Revenue manager
+    decisiones: [qué condiciones de depósito y de cancelación fija por canal el año siguiente]
+  - nombre: Direcciones de hotel
+    decisiones: [en qué mejoras de servicio y de mantenimiento invierte el año siguiente]
+fuentes:
+  - nombre: PMS de Atlántida (reservas, estancias, cargos, costes, reseñas y huéspedes)
+    tipo: externa
+    formato: API HTTP del servidor del profesor, cargada en PostgreSQL
+    procedencia: plataforma del curso (datos de una cadena ficticia, generados con fines docentes)
+    licencia: uso docente dentro del curso
+    personales: true          # fichas de huésped ficticias, que el modelo seudonimiza
+  - nombre: fuentes de mercado (tarifas de la competencia y conjunto competitivo)
+    tipo: externa
+    formato: API HTTP del servidor del profesor, cargada en PostgreSQL
+    procedencia: plataforma del curso (datos de mercado ficticios, generados con fines docentes)
+    licencia: uso docente dentro del curso
+    personales: false
+  - nombre: fuentes públicas (ISTAC, AEMET OpenData, BCE y festivos)
+    tipo: externa
+    formato: CSV y JSON de sus servicios de datos abiertos
+    procedencia: organismos públicos, con las instantáneas de la plataforma
+    licencia: condiciones de reutilización de cada organismo, con atribución (fuentes/LEEME.md)
+    personales: false

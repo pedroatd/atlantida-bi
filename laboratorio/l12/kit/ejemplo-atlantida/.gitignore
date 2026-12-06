@@ -1,0 +1,6 @@
+# Nunca a git: contraseñas y configuración local, tus datos y los entornos.
+.env
+datos/
+.venv/
+__pycache__/
+.dlt-estado/

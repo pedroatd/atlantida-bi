@@ -1,0 +1,116 @@
+# Dónde está cada pieza de tu entrega (laboratorio L12). Va en la raíz de tu repositorio, junto a
+# proyecto.yml. Sustituye cada COMPLETA y comprueba con
+#   make comprobar
+# desde el kit del L12. Lo que dice cada pieza lo detalla el guion de la entrega del capítulo.
+#
+# Cada ruta es relativa a la raíz de tu repositorio. Las de abajo son las carpetas del guion del
+# aula; si organizas tu proyecto de otra forma (por ejemplo, el código en los kits de los
+# laboratorios, laboratorios/l03-kit … l11-kit: carga: laboratorios/l03-kit, ia:
+# laboratorios/l08-kit o cuadro_de_mando: laboratorios/l10-kit), cambia la ruta y listo. El kit
+# del L11 no tiene clave propia: va en laboratorios/l11-kit y lo citas en el documento. Una pieza
+# puede ser también:
+#   - null, si es opcional y no la tienes (sinteticos, orquestacion, ia, cuadro_de_mando);
+#   - una pieza externa, si está en otro repositorio: {externo: <url>, carpeta: <ruta dentro de
+#     él>, version: <qué versión, en texto libre>}. El kit no la puede comprobar: da un AVISO.
+#
+# preguntas: entre 3 y 5 (cap. 2, «El ciclo de BI»), las mismas de proyecto.yml, cada una con
+# su trazabilidad (tabla de trazabilidad del guion): el actor que decide, la decisión, el objetivo
+# y los KPI de tu definicion.yml, y las columnas (tabla.columna) de las tablas de origen de las
+# que salen. Al final, su respuesta en una frase y la evidencia: dónde se ve en el documento
+# (sección, figura o tabla).
+#
+# --- Ejemplo: Café Duna (inventado, el de definicion.yml) ---
+# version: 1
+# autor: Ana Ejemplo
+# proyecto: Café Duna, repetición de compra en la tienda en línea
+# piezas:
+#   documento: documento
+#   transparencias: transparencias
+#   definicion: definicion/definicion.yml
+#   sinteticos: sinteticos
+#   originales: fuentes/LEEME.md
+#   evaluacion: resultados/evaluacion.yml
+#   codigo:
+#     carga: carga
+#     transformacion: dbt
+#     orquestacion: orquestacion
+#     ia: null
+#     cuadro_de_mando: cuadro-de-mando
+# preguntas:
+#   - id: P1
+#     texto: ¿Los clientes que reciben el aviso de reposición repiten compra antes que los que no lo reciben?
+#     actor: marketing
+#     decision: si extiende el aviso de reposición a todos los clientes
+#     objetivo: O1
+#     kpis: [pedidos_por_cliente]
+#     columnas: [pedidos.cliente_id, pedidos.creado_en, pedidos.estado]
+#     respuesta: Sí, los pedidos por cliente de quienes reciben el aviso suben frente a los de quienes no lo reciben.
+#     evidencia: documento, sección 4.1 (figura 7), y la evaluación de A1 en resultados/evaluacion.yml
+#   - id: P2
+#     texto: ¿En qué canal, web o tienda, ha caído más el ticket medio en 2031 frente a 2030, y por qué categorías se explica la caída?
+#     actor: direccion
+#     decision: dónde invertir el próximo trimestre
+#     objetivo: O1
+#     kpis: [ticket_medio]
+#     columnas: [pedidos.canal, pedidos.creado_en, lineas_pedido.cantidad, lineas_pedido.precio_unitario_centimos]
+#     respuesta: En la web, y la caída se concentra en las cápsulas.
+#     evidencia: documento, sección 4.2 (tabla 5)
+#   - id: P3
+#     texto: ¿Cuántos días pasan entre el primer y el segundo pedido de un cliente, y cuántos no vuelven?
+#     actor: marketing
+#     decision: a quién escribir y cuándo para que vuelva a comprar
+#     objetivo: O1
+#     kpis: [pedidos_por_cliente]
+#     columnas: [pedidos.cliente_id, pedidos.creado_en]
+#     respuesta: La mitad repite antes de 35 días; después, casi nadie vuelve.
+#     evidencia: documento, sección 4.3 (figura 9)
+# --- Fin del ejemplo ---
+
+version: 1
+autor: COMPLETA          # tu nombre
+proyecto: COMPLETA       # el título de tu proyecto
+
+piezas:
+  documento: documento                    # carpeta con el PDF y su fuente (o la ruta del PDF)
+  transparencias: transparencias          # carpeta con el PDF y su original
+  definicion: definicion/definicion.yml
+  sinteticos: sinteticos                  # el generador, su README.md y verdad.json (o null)
+  originales: fuentes/LEEME.md            # los ficheros, o un LEEME con enlace, fecha y licencia
+  evaluacion: resultados/evaluacion.yml
+  codigo:
+    # carga y transformacion son obligatorias, también si trabajas sin la plataforma: lo mínimo
+    # es la carpeta con lo que lleva tus datos a tu base y tu proyecto dbt con sus modelos.
+    carga: carga                          # Airbyte exportado, el código de dlt o tu script de carga
+    transformacion: dbt                   # el proyecto dbt, con dbt_project.yml y sus modelos
+    orquestacion: orquestacion            # el proyecto de Dagster (o null)
+    ia: null                              # scripts, prompts y conjunto etiquetado (o null)
+    cuadro_de_mando: cuadro-de-mando      # el código de Dash o la exportación de Superset (o null)
+
+preguntas:
+  - id: P1
+    texto: COMPLETA
+    actor: COMPLETA
+    decision: COMPLETA
+    objetivo: COMPLETA
+    kpis: [COMPLETA]
+    columnas: [COMPLETA]
+    respuesta: COMPLETA
+    evidencia: COMPLETA
+  - id: P2
+    texto: COMPLETA
+    actor: COMPLETA
+    decision: COMPLETA
+    objetivo: COMPLETA
+    kpis: [COMPLETA]
+    columnas: [COMPLETA]
+    respuesta: COMPLETA
+    evidencia: COMPLETA
+  - id: P3
+    texto: COMPLETA
+    actor: COMPLETA
+    decision: COMPLETA
+    objetivo: COMPLETA
+    kpis: [COMPLETA]
+    columnas: [COMPLETA]
+    respuesta: COMPLETA
+    evidencia: COMPLETA

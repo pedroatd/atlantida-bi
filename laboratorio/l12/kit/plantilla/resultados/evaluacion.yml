@@ -1,0 +1,107 @@
+# Resultados de tu proyecto (laboratorio L12): las acciones que propones y la evaluación de su
+# efecto (cap. 20, «Del análisis a la acción»). Sustituye cada COMPLETA y comprueba con
+#   make comprobar SOLO=evaluacion
+# desde el kit del L12.
+#
+# propuestas: las acciones nuevas que propones, con la misma ficha que las acciones de
+#   definicion.yml (id, nombre, objetivos, responsable, kpi_exito, criterio_exito, guardarrailes,
+#   ventana_dias, inicio y metodo_evaluacion). Una propuesta es futura: su inicio es posterior a
+#   periodo_evaluado. Si no propones ninguna, deja propuestas: [].
+#
+# evaluaciones: una por cada acción cuyo efecto mides (de definicion.yml o de propuestas).
+#   estado: evaluada (por omisión) o plan, si de momento solo tienes el diseño; un plan lleva
+#     notas_diseno y todavía no lleva estimacion, intervalo, unidad ni verdad, ni recuperado ni
+#     concluyente.
+#   Siempre: accion, medida, tratado, control (salvo con antes_despues), inicio, ventana_dias,
+#     metodo (antes_despues, grupo_control o diferencias_en_diferencias) y comprobaciones, al
+#     menos una de tendencias_paralelas, placebo, sensibilidad y sin_contaminacion. Con
+#     diferencias_en_diferencias, comprueba tendencias_paralelas o placebo. inicio, ventana_dias
+#     y metodo son los de la acción en definicion.yml o en propuestas (si no, un AVISO).
+#     sin_contaminacion: ninguna otra acción afecta a las mismas unidades en la ventana
+#     evaluada. Si otra coincide, no pongas sin_contaminacion: di el solape en notas_diseno o en
+#     el documento y añade sensibilidad (la estimación repetida sin las unidades o los días
+#     afectados).
+#   Evaluada: estimacion y su unidad; intervalo [mínimo, máximo]; concluyente; verdad;
+#     recuperado; y explicacion, obligatoria si recuperado es false (recuperarlo cuenta; si no lo
+#     recuperas, se valoran el método y que expliques por qué).
+#   concluyente sigue la regla del cap. 20: true exige placebo (con diferencias_en_diferencias,
+#     tendencias_paralelas y placebo); si no se puede determinar (por ejemplo, con menos de 20
+#     placebos), concluyente: null y motivo_concluyente, por qué. Opcionales: tendencia_previa,
+#     error_placebo (raíz de la media de los cuadrados de los placebos) y n_placebos; con ellos,
+#     el kit aplica la regla y avisa si concluyente no coincide.
+#   verdad compara tu estimación con el efecto que sembraste en tus datos sintéticos:
+#     fichero: la ruta de tu verdad.json;
+#     campo: la ruta con puntos del efecto dentro de verdad.json (efecto.factor_espera, o
+#       efectos.0.valor si es una lista);
+#     valor: el mismo valor que hay ahí (el kit lo comprueba y solo dice si coincide);
+#     en_unidad: tu conversión de ese efecto a la unidad de la estimación. El kit no comprueba
+#       la conversión: la compara con el intervalo para ver si recuperado es coherente (sin
+#       en_unidad, compara valor y da un AVISO; si tu efecto es aditivo, es el mismo valor).
+#   recuperado: true con un intervalo que contiene el 0 da un AVISO: no se rechaza no es
+#     recuperar.
+#   verdad exige que tu generador siembre un efecto y lo escriba en verdad.json: la recuperación
+#     se mide aplicando tu método a esos sintéticos. Si tu estimación (por ejemplo, el bloque de
+#     salida/impacto.md del kit del L11) se hizo con datos sin ese efecto, no prueba la
+#     recuperación: escribe verdad: no_disponible y su motivo (un AVISO); no cuenta como la
+#     evaluación que compara con verdad.json.
+#
+# En el ejemplo de Café Duna, el generador de sintéticos escribe este verdad.json:
+#   {"semilla": 7, "efecto": {"accion": "A1", "desde": "2031-03-01", "factor_pedidos": 1.15}}
+# El aviso multiplica por 1,15 los pedidos por cliente; sobre la línea base de 1,4, son unos
+# 0,21 pedidos más por cliente: ese es en_unidad.
+#
+# --- Ejemplo: Café Duna (inventado, el de definicion.yml) ---
+# propuestas:
+#   - id: A2
+#     nombre: Envío gratis en el segundo pedido
+#     objetivos: [O1]
+#     responsable: marketing
+#     kpi_exito: pedidos_por_cliente
+#     criterio_exito: {tipo: variacion_relativa, sentido: al_menos, meta: 0.05}
+#     guardarrailes:
+#       - {kpi: ticket_medio, papel: guardarrail, comparacion: {tipo: variacion_relativa, sentido: al_menos, meta: -0.05}}
+#     ventana_dias: 90
+#     inicio: 2032-02-01
+#     metodo_evaluacion: grupo_control
+# evaluaciones:
+#   - accion: A1
+#     estado: evaluada
+#     medida: pedidos_por_cliente en los 90 días siguientes al primer pedido
+#     tratado: clientes con el aviso de reposición (la mitad, por sorteo)
+#     control: clientes sin el aviso (la otra mitad)
+#     inicio: 2031-03-01
+#     ventana_dias: 90
+#     metodo: grupo_control
+#     comprobaciones: [placebo, sin_contaminacion]
+#     estimacion: 0.19
+#     unidad: pedidos por cliente
+#     intervalo: [0.11, 0.27]
+#     concluyente: true
+#     verdad: {fichero: sinteticos/verdad.json, campo: efecto.factor_pedidos, valor: 1.15, en_unidad: 0.21}
+#     recuperado: true
+#     explicacion: El efecto sembrado (unos 0,21 pedidos más por cliente) cae dentro del intervalo de la estimación.
+# --- Fin del ejemplo ---
+
+propuestas: []
+
+evaluaciones:
+  - accion: COMPLETA
+    estado: evaluada
+    medida: COMPLETA
+    tratado: COMPLETA
+    control: COMPLETA
+    inicio: COMPLETA
+    ventana_dias: COMPLETA
+    metodo: COMPLETA
+    comprobaciones: [COMPLETA]
+    estimacion: COMPLETA
+    unidad: COMPLETA
+    intervalo: [COMPLETA, COMPLETA]
+    concluyente: COMPLETA
+    verdad:
+      fichero: sinteticos/verdad.json
+      campo: COMPLETA
+      valor: COMPLETA
+      en_unidad: COMPLETA
+    recuperado: COMPLETA
+    explicacion: COMPLETA

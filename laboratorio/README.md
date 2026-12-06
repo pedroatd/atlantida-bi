@@ -65,5 +65,10 @@ ningún kit: la construyes tú.
   y tu nota con el margen, la reversión, el impacto y Goodhart.
 
 
+
+- [`l12/kit/`](l12/kit/README.md), **L12 · Proyecto final**: la entrega de tu proyecto
+  (`entrega.yml`, la definición, los resultados y la evaluación de tus acciones), su comprobación
+  por grupos y la entrega de ejemplo.
+
 El libro enlaza cada kit como descarga (`lNN-kit.zip`, con el número del laboratorio); también
 puedes copiar la carpeta.
