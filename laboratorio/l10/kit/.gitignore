@@ -1,0 +1,6 @@
+# Nunca a git: la conexión (si copias aquí un .env), el entorno de Python y lo que escriben make
+# bala, make sensibilidad y make informe (salida/, con resultados de tus datos).
+.env
+.venv/
+__pycache__/
+salida/

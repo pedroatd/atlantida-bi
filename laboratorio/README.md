@@ -52,5 +52,11 @@ ningún kit: la construyes tú.
   decisión, el diseño, la RLS y el umbral.
 
 
+- [`l10/kit/`](l10/kit/README.md), **L10 · Cuadro de mando narrativo**: en tu proyecto, con las
+  mismas piezas que la parte guiada, la bala de cada criterio principal en las unidades de su
+  KPI, la sensibilidad de tu *what-if* a su supuesto y las cautelas del informe para la
+  dirección; y tu nota con el actor, el supuesto y la idea principal del informe.
+
+
 El libro enlaza cada kit como descarga (`lNN-kit.zip`, con el número del laboratorio); también
 puedes copiar la carpeta.

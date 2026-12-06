@@ -1,0 +1,56 @@
+# Lo que declaras del cuadro de mando narrativo de tu proyecto (L10): make comprobar comprueba con
+# ello tus piezas (piezas.py) sobre tus datos. Cambia cada «COMPLETA». nota_ejemplo.md tiene, en
+# prosa, las decisiones de otro dominio (Huerta Común).
+#
+# definicion: la ruta (relativa a esta carpeta, o con $HOME) de la definicion.yml de tu proyecto,
+#   la del L12: sus KPI (id, nombre y unidad) y sus objetivos (criterios, pesos y línea base). Si
+#   aún no la tienes, parte de la plantilla del kit del L12 (plantilla/definicion/definicion.yml).
+# semaforo: desde qué progreso empieza el verde y desde cuál el ámbar (0 < ambar < verde <= 1).
+#   Los de la parte guiada son un punto de partida: cámbialos si tu proyecto lo pide y dilo en tu
+#   nota.
+# valores.sql: una sola consulta select o with sobre tus marts que devuelve una fila por KPI de tus
+#   criterios, con las columnas kpi (su id en definicion.yml), base (su valor en el periodo base,
+#   o null para usar la linea_base del objetivo) y actual (su valor en el periodo evaluado). Si
+#   añades una columna completo (true o false), los KPI con false salen como provisionales.
+# whatif: el what-if de tu proyecto, con la misma forma que el de la parte guiada (el volumen
+#   responde a la palanca con elasticidad constante; el resultado es palanca × volumen):
+#   palanca y resultado: sus nombres, como se leen en las frases y los títulos (entre comillas si
+#     llevan «: »);
+#   sql: una consulta que devuelve una fila con dos columnas, palanca y resultado, sus valores
+#     actuales;
+#   supuesto: tu elasticidad supuesta (un número negativo) y margen, cuánto la mueves a cada lado
+#     (0,3 es el margen de la parte guiada): los dos, justificados en tu nota (capítulo 17).
+#   La palanca es un precio por unidad que decide el responsable (un precio, una tarifa, una
+#   cuota, un precio de entrada…). Si tu proyecto no tiene un precio así, escribe «whatif: null»
+#   y explica en tu nota por qué.
+# app: el puerto de make app (solo en tu equipo, 127.0.0.1); nunca 3000, 8050 ni 8088.
+#
+# En Huerta Común (ejemplo inventado), el ingreso del puesto del mercadillo si cambia el precio
+# por kilo, con un supuesto de −0,4:
+#   definicion: ../huerta-comun/definicion/definicion.yml
+#   valores:
+#     sql: >-
+#       select kpi, base, actual from marts.kpi_anual
+#   whatif:
+#     palanca: precio por kilo
+#     resultado: ingreso del puesto
+#     sql: >-
+#       select avg(precio_kilo) as palanca, sum(importe) as resultado
+#       from marts.fct_venta_puesto where extract(year from fecha) = 2031
+#     supuesto: -0.4
+#     margen: 0.3
+version: 1
+definicion: "COMPLETA: la ruta de tu definicion.yml, como ../mi-proyecto/definicion/definicion.yml"
+semaforo:
+  verde: 0.9
+  ambar: 0.6
+valores:
+  sql: "COMPLETA: select kpi, base, actual from … (una fila por KPI de tus criterios)"
+whatif:
+  palanca: "COMPLETA: el nombre de tu palanca, como precio por kilo"
+  resultado: "COMPLETA: el nombre del resultado, como ingreso del puesto"
+  sql: "COMPLETA: select … as palanca, … as resultado from …"
+  supuesto: "COMPLETA: tu elasticidad supuesta, un número negativo"
+  margen: 0.3
+app:
+  puerto: 8051

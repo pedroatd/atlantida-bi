@@ -1,0 +1,17 @@
+[project]
+name = "atlantida-dash"
+version = "0.1.0"
+description = "Aplicación Dash de Atlántida: scorecard con el índice de logro, simulador what-if e informe narrativo"
+readme = "README.md"
+requires-python = "==3.12.*"
+dependencies = ["atlantida-def", "dash==4.4.1", "plotly==7.1.0", "pandas==3.0.6", "psycopg[binary]==3.3.6", "gunicorn==26.2.0"]
+
+[build-system]
+requires = ["hatchling==1.32.4"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/atlantida_dash"]
+
+[tool.uv.sources]
+atlantida-def = { workspace = true }

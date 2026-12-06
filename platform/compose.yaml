@@ -373,6 +373,34 @@ services:
       start_period: 120s
     depends_on: { redis: { condition: service_healthy }, superset: { condition: service_healthy } }
 
+  # Dash (perfil lite): scorecard de objetivos, what-if e informe para la dirección
+  # (platform/viz/dash). Solo lee el almacén con bi_reader; si aún no hay marts, la página lo dice.
+  dash:
+    build:
+      context: ..
+      dockerfile: platform/viz/dash/Dockerfile
+      args: { REV: "${ATLANTIDA_REV:-desconocida}" }
+    image: ${IMAGEN_DASH:-atlantida-dash:0.1.0}
+    pull_policy: never  # la construye make imagen (make up)
+    profiles: ["lite", "ai", "full"]
+    restart: unless-stopped
+    environment:
+      DWH_HOST: dwh
+      DWH_PORT_INTERNO: "5432"
+      DWH_DB: ${DWH_DB}
+      BI_READER_PASSWORD: ${BI_READER_PASSWORD}
+    ports: ["127.0.0.1:${DASH_PORT:-8050}:8050"]
+    # Medido a escala 1 (un worker de gunicorn con cuatro hilos): 134 MiB en reposo y 154 MiB de
+    # pico (cuatro sesiones de navegador y ocho what-if a la vez); límite = pico + 25 %.
+    mem_limit: 256m
+    mem_reservation: 128m
+    depends_on: { dwh: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8050/', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
 volumes:
   pms-data:

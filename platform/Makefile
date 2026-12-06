@@ -203,6 +203,25 @@ else
 	$(MAKE) --no-print-directory l9-comprobar PIEZA=alerta || r=1; exit $$r
 endif
 
+# Laboratorio L10: el comprobador de la parte guiada (../laboratorio/l10/comprobar.py) en el
+# contenedor dash, con el laboratorio y platform/viz/dash del clon montados de solo lectura y
+# PYTHONPATH=/dash/src por delante del paquete de la imagen (no hace falta make dash). Cada pieza,
+# en dos fases: sin arrancar las bases (--no-deps), sus marcas «# COMPLETA:» y sus pruebas con
+# datos sintéticos; si da OK, con el almacén (--vivo), la pieza con los datos de la plataforma,
+# como bi_reader (la variable que ya tiene el servicio dash). Sin PIEZA, las tres. La pieza viaja
+# como variable.
+L10_MONTAJE = -v $(abspath ../laboratorio):/laboratorio:ro -v $(abspath viz/dash):/dash:ro
+L10_COMPROBAR = -e PYTHONPATH=/dash/src -e PYTHONDONTWRITEBYTECODE=1 -e L10_PIEZA $(L10_MONTAJE) dash python /laboratorio/l10/comprobar.py
+l10-comprobar: export L10_PIEZA = $(PIEZA)
+l10-comprobar: comprobar-env ## L10: comprueba las piezas (PIEZA=bala|sensibilidad|informe: solo una) y dice OK, sin completar o FALLA
+ifneq ($(PIEZA),)
+	@$(ELT_RUN) --no-deps $(L10_COMPROBAR) && $(ELT_RUN) $(L10_COMPROBAR) --vivo
+else
+	@r=0; $(MAKE) --no-print-directory l10-comprobar PIEZA=bala || r=1; \
+	$(MAKE) --no-print-directory l10-comprobar PIEZA=sensibilidad || r=1; \
+	$(MAKE) --no-print-directory l10-comprobar PIEZA=informe || r=1; exit $$r
+endif
+
 ENTORNO ?= prod
 # make pipeline: carga y almacén; con la capa de IA, también las reseñas (la última definición manda).
 PIPELINE = atlantida-dbt pipeline
@@ -237,6 +256,23 @@ superset-si-procede:
 	  unhealthy) echo "AVISO: Superset no está sano (docker compose logs superset); cuando lo esté, aplica los paneles con make superset." ;; \
 	  *) echo "Superset aún está arrancando ($$estado): aplica los paneles con make superset cuando esté sano." ;; \
 	esac
+
+# Dash (la aplicación de la dirección): la imagen instala el paquete sin modo editable, así que lo
+# que cambias en platform/viz/dash no llega a la aplicación hasta reconstruirla. make dash
+# reconstruye solo la imagen de Dash (con tu código, aunque no esté confirmado) y reinicia el
+# servicio; make l10-comprobar no la necesita (monta tu código). La última línea dice si Dash
+# cambió: compose solo recrea el contenedor si la imagen es otra. BUILDX_NO_DEFAULT_ATTESTATIONS=1
+# quita la atestación de procedencia, que cambia en cada construcción y, con el almacén de
+# containerd, cambiaría el ID de una imagen sin cambios.
+dash: comprobar-env ## Reconstruye Dash con tu código y lo reinicia: hace falta tras cambiar una pieza (l10-comprobar no la necesita: monta tu código)
+	@antes=$$($(COMPOSE) ps -q dash 2>/dev/null || true); \
+	FORZAR="$(FORZAR)" COMPOSE_TODOS="$(TODOS)" BUILDX_NO_DEFAULT_ATTESTATIONS=1 IMAGEN_SOLO=dash ./scripts/imagen.sh || exit $$?; \
+	$(COMPOSE) up -d --wait dash || exit $$?; \
+	if [ -n "$$antes" ] && [ "$$antes" = "$$($(COMPOSE) ps -q dash 2>/dev/null)" ]; then \
+	  echo "Dash al día, sin reconstruir: ya tenía tu código (si cambiaste una pieza, guarda el fichero y repite make dash)."; \
+	else \
+	  echo "Dash reconstruido con tu código y reiniciado: recarga la página."; \
+	fi
 
 # Perfil informes (opcional; make up no lo arranca; antes, make up): redis y mailpit se descargan
 # la primera vez.
@@ -382,6 +418,7 @@ openmetadata-quitar: ## Perfil full: detiene OpenMetadata (conserva sus datos)
 .PHONY: dbt pipeline docs
 .PHONY: semantica
 .PHONY: superset superset-si-procede
+.PHONY: dash
 .PHONY: informes informes-parar
 .PHONY: el-estado l3-cargador l3-comprobar
 .PHONY: l4-comprobar
@@ -390,6 +427,7 @@ openmetadata-quitar: ## Perfil full: detiene OpenMetadata (conserva sus datos)
 .PHONY: l7-comprobar
 .PHONY: l8-comprobar
 .PHONY: l9-comprobar
+.PHONY: l10-comprobar
 .PHONY: airbyte-instalar airbyte-configurar airbyte-sincronizar airbyte-quitar-ranura airbyte-proyecto
 .PHONY: orquestar orquestar-ui orquestar-activar orquestar-parar
 .PHONY: gobierno

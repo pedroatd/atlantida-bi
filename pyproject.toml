@@ -14,6 +14,7 @@ dev = [
   "atlantida-dbt",
   "atlantida-orq",
   "atlantida-ia",
+  "atlantida-dash",
   "playwright==1.63.0",
   "sqlfluff==4.4.0",
   "sqlfluff-templater-dbt==4.4.0",
@@ -29,6 +30,7 @@ members = [
   "platform/dbt",
   "platform/orchestration",
   "platform/ai",
+  "platform/viz/dash",
 ]
 
 [tool.uv.sources]
@@ -38,6 +40,7 @@ atlantida-el = { workspace = true }
 atlantida-dbt = { workspace = true }
 atlantida-orq = { workspace = true }
 atlantida-ia = { workspace = true }
+atlantida-dash = { workspace = true }
 
 [tool.ruff]
 line-length = 100
@@ -57,6 +60,7 @@ select = ["E", "F", "I", "UP", "B"]
 "platform/dbt/tests/*.py" = ["E501"]
 "platform/orchestration/tests/*.py" = ["E501"]
 "platform/ai/tests/*.py" = ["E501"]
+"platform/viz/dash/tests/*.py" = ["E501"]
 "platform/viz/superset/tests/*.py" = ["E501"]
 
 [tool.pytest.ini_options]
@@ -68,6 +72,7 @@ testpaths = [
   "platform/dbt/tests",
   "platform/orchestration/tests",
   "platform/ai/tests",
+  "platform/viz/dash/tests",
   "platform/viz/superset/tests",
 ]
 pythonpath = ["."]

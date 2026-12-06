@@ -7,6 +7,9 @@ Esta carpeta contiene los paneles de la plataforma. Cada actor del caso tiene lo
 | `superset/` | `paneles.yml` (los paneles), `construir.py` (convierte el YAML en el paquete de importación de Superset), `aplicar.py` (lo aplica por la API), `generado/semantica.yml` (las fórmulas de los KPI) y la imagen de Superset. Detalles técnicos en `superset/README.md`. |
 | `capturas/` | `capturas.py`: entra como cada actor, abre sus paneles, busca errores y guarda capturas. |
 
+La dirección tiene además una aplicación propia en **Dash**, el paquete `atlantida_dash` de `dash/`: scorecard, what-if e informe narrativo (apartado 12).
+
+
 Esta guía se centra en cómo se usa todo esto. Los capítulos 18 y 19 del libro explican cómo se diseña un cuadro de mando y cómo se cuenta una historia con datos.
 
 ## 1. Qué hay y dónde
@@ -17,6 +20,9 @@ Con la plataforma levantada (`make -C platform up`), el PMS sembrado (`make -C p
 |---|---|---|
 | Superset | http://localhost:8088 (`SUPERSET_PORT`) | Un panel por actor: dirección, revenue, marketing, direcciones de hotel y datos (apartado 2). |
 | Mailpit | http://localhost:8025 (`MAILPIT_PORT`) | Correo local de las alertas e informes de Superset. Solo funciona con el perfil `informes` (`make informes`). |
+
+Dash, en http://localhost:8050 (`DASH_PORT`), es para la dirección general: scorecard de los objetivos, what-if e informe narrativo.
+
 
 Los puertos solo se publican en `127.0.0.1`: nadie de tu red puede entrar.
 
@@ -45,6 +51,10 @@ No la pegues en capturas de pantalla ni en chats compartidos.
 
 ¿Por qué una por usuario y no una común? Con una contraseña compartida, cualquier director podría entrar como otro y ver su hotel: la seguridad a nivel de fila (apartado 5) no serviría de nada. Si cambias una contraseña en `.env`, basta con `make -C platform superset`: la pone en Superset.
 
+### Dash no pide usuario
+
+Dash no pide usuario ni contraseña. Escucha solo en `127.0.0.1` de tu equipo y muestra los datos de la cadena, que son los que ve la dirección general. En un despliegue compartido habría que ponerle delante un sistema de autenticación; queda fuera del alcance de la plataforma.
+
 ### El periodo por omisión
 
 Al abrir un panel, el filtro de periodo muestra el **año evaluado** de `atlantida.yml`, fijado en `rango_tiempo` de `paneles.yml`, salvo en los paneles de frecuencia diaria (revenue y dirección de hotel): esos abren con **los dos últimos meses con datos**, desde el día 1 del mes anterior hasta el último día con datos de `kpi_base_diaria` (`periodo: {meses: 2, segun: kpi_base_diaria}` en el panel). `aplicar.py` calcula ese rango cada vez que aplica (`make superset`, y al final de `make pipeline`), así que avanza con los datos. Cada actor puede cambiar el periodo en el panel. El motivo del año evaluado es que los números grandes de la cabecera (RevPAR, GOPPAR, NPS…) se calculan sobre todo el periodo filtrado. Sobre toda la historia mezclarían meses ya maduros con meses cuyas reservas aún pueden cancelarse y con meses sin cierre contable, en los que no hay costes. En el año evaluado todos los periodos están maduros y cerrados.
@@ -64,6 +74,9 @@ En la jerga hotelera, los cupos (*allotments*) son bloques de habitaciones reser
 ### Superset en español
 
 La imagen compila el paquete de idioma español de Superset (`superset/idioma.py`), y las cifras usan coma decimal y punto de miles, como en el libro. Los códigos de los datos salen con su nombre (`valores` de `paneles.yml`: «Ámbar», «Acumulado del año», «Criterio de éxito»…) y una celda sin valor dice «Sin dato». `idioma.py` traduce además textos que la interfaz escribe sin pasar por la traducción: el buscador de las tablas («N registros…»), la paginación («1-2 de 2»), el filtro de periodo («AAAA-MM-DD ≤ fecha < AAAA-MM-DD») y la página de un panel que no existe o que no puedes ver («Página no encontrada»). Quedan en inglés textos menos visibles de Superset 6.1, como «Data error» (el título del aviso de error de un gráfico) y menús y avisos del explorador de gráficos. Si tras actualizar la plataforma aún ves en inglés la paginación o el buscador, es la caché de tu navegador: recarga sin caché (Ctrl+Mayús+R).
+
+Dash usa el mismo formato de las cifras. Sus pestañas se llaman «Scorecard» y «What-if» (anglicismos del oficio; el encabezado de la segunda dice «¿Qué pasaría si…? (what-if)»).
+
 
 ## 2. Un panel por actor
 
@@ -269,6 +282,9 @@ Para comprobar la entrega de principio a fin, ejecuta `aplicar.py --probar-infor
 
 `capturas/capturas.py` entra en Superset como cada actor y como `director_tfn`, abre cada panel que puede ver y espera a que se dibujen los gráficos. Busca errores visibles (avisos de error, peticiones de datos que fallan, números «N/A», gráficos que siguen el periodo y salen vacíos) y guarda una captura de cada panel. Además comprueba que `director_tfn` no abre ningún panel ajeno. Tarda unos minutos.
 
+Captura también las tres pestañas de Dash.
+
+
 ```bash
 uv run playwright install chromium        # la primera vez
 ( set -a; . platform/.env; set +a; uv run python platform/viz/capturas/capturas.py --salida capturas )
@@ -302,6 +318,13 @@ Toda la plataforma (`lite`, escala 1, medida con la edición completa):
 
 Superset ocupa unos 0,26 GB en reposo y apenas cambia los picos de la plataforma: la memoria la ponen PostgreSQL y las cargas. Por eso sigue en el perfil `lite`. Tarda unos 50 s en arrancar la primera vez (crea sus metadatos) y unos 40 s las siguientes. Su imagen ocupa ~1,3 GB (`atlantida-superset`).
 
+Dash, con un worker de gunicorn y cuatro hilos, tiene el mismo criterio de límite (su peor caso suma ocho *what-if* a la vez). En los mismos momentos ocupa ~135 MiB en reposo, ~110 MiB en `make seed`, ~125 MiB en el primer `make pipeline` y ~150 MiB en el incremental y en `make historico`; con Superset suman unos 0,4 GB en reposo. Su imagen ocupa ~0,6 GB (`atlantida-dash`).
+
+| Servicio | Límite (`compose.yaml`) | En reposo | Pico |
+|---|---|---|---|
+| `dash` | 256 MiB | ~135 MiB | ~155 MiB |
+
+
 Tiempos a escala 1 (`aplicar.py --medir`, apartado 7), medidos con 71 gráficos: todos juntos tardan en total unos 7 s y el más lento, la tabla diaria de KPI del revenue manager, 0,2 s. Como cada dirección de hotel (`--como director_…`, con su seguridad por filas), ninguno pasa de 0,21 s.
 
 ## 11. Si algo falla
@@ -324,3 +347,28 @@ Tiempos a escala 1 (`aplicar.py --medir`, apartado 7), medidos con 71 gráficos:
 | Una dirección de hotel ve «Página no encontrada» | Es lo esperado si intenta abrir un panel que no es el suyo (`dir-hotel`). |
 | Un gráfico de cargas sale vacío | Esos datos usan la hora real y aparecen cuando ejecutas cargas. Esas tablas no pasan por la caché de Superset: recarga el panel y salen al momento. |
 | Tras `make pipeline`, un panel sigue con los números de antes | Superset guarda 5 minutos el resultado de cada gráfico. `make pipeline` termina aplicando los paneles y eso renueva la caché; si aun así lo ves, usa «⋯» → «Forzar actualización» en el panel. |
+
+Si Dash dice «El almacén no responde o aún no tiene los marts…», es igual que en Superset: `make -C platform pipeline` y recarga la página (hasta 60 s después).
+
+## 12. Dash
+
+Dash (http://localhost:8050) tiene tres pestañas. Lee el almacén con `bi_reader` y guarda lo leído 60 s, así que tras un `make pipeline` la página puede tardar un minuto en mostrar lo nuevo.
+
+- ***Scorecard*.** Arriba, el índice de logro y el semáforo de cada objetivo de la cadena (gráfico y tabla) con las reglas de `atlantida.yml` (`atlantida_def.logro`, las mismas que `marts_kpi.objetivo_logro`). Debajo, un **gráfico de bala** por criterio principal, en las unidades de su KPI: la barra es el valor medido, la raya es la meta y las bandas grises, los tramos del semáforo (dónde empiezan el ámbar y el verde) traducidos a esas unidades; el eje se invierte cuando menos es mejor, y su vista de tabla va debajo. Después, una tarjeta por objetivo con la tabla de criterios de cada objetivo, con su meta, si se cumple y los guardarraíles. «Provisional» indica que faltan datos o madurez.
+- ***What-if*.** ¿Qué pasaría con los objetivos si cambia el precio (ADR), la cuota directa o la cancelación OTA? Es un **modelo simple, no una previsión**:
+  - la ocupación responde al precio con una **elasticidad** precio-ocupación constante: ocupación × (1 + ΔADR)^elasticidad, como mucho 100 %;
+  - el ingreso de habitaciones extra llega entero al TRevPAR y al GOPPAR, sin coste variable;
+  - la cuota directa y la cancelación OTA se mueven en puntos porcentuales;
+  - la cuota directa ganada sale de los canales intermediados y sus comisiones bajan en proporción (coste constante por noche intermediada). Como `atlantida.yml` suma las comisiones al CAC y a los costes operativos del GOPPAR, el CAC baja y el GOPPAR sube; el marketing atribuido, las reservas netas y el resto de KPI no cambian. Es un **supuesto**: si un canal cobra más que otro, el efecto real será distinto.
+
+  El logro se recalcula con la misma regla que el scorecard: sin cambios, el what-if da el mismo índice y semáforo.
+
+  La elasticidad es un **supuesto, no una estimación**: el valor con el que arranca (−0,5) sirve para que el what-if funcione desde el principio, no se ha medido en los datos. Estimarla con los datos de un hotel no es fiable, porque el precio sube cuando sube la demanda (lo explica el laboratorio L10). Cámbialo en el deslizador o en su caja (admite coma decimal) para ver cuánto depende el resultado de él.
+
+  Debajo, la **sensibilidad** al supuesto: el what-if repetido con elasticidades entre el supuesto menos un margen y el supuesto más el margen (deslizador «Margen del supuesto (±)»), dibujado como una banda de la variación del RevPAR frente al cambio del ADR, con su tabla. La frase de debajo dice si, con el cambio del ADR elegido, el RevPAR sube o baja en todo el rango o si la conclusión **depende del supuesto**.
+- **Informe.** Es un texto **generado de los datos**, nunca escrito a mano: describe el valor de los KPI y el estado de cada objetivo frente a su meta («cumple» o «no cumple» en cada criterio), sin atribuir causas. Las cifras tienen el mismo formato que en Superset. Termina con **«Lo que no se puede afirmar todavía»**: los objetivos provisionales, los KPI sin dato, los objetivos cuyos criterios principales se cumplen con algún guardarraíl incumplido (eso no es un logro), que las variaciones no se atribuyen a causas y que el what-if parte de un supuesto.
+
+La bala, la sensibilidad y las cautelas del informe son las piezas del laboratorio L10, cada una en su módulo (`bala.py`, `sensibilidad.py` y `cautelas.py` de `atlantida_dash`). La aplicación las carga al usarlas: si una pieza está sin completar, falla o no se puede importar, su pestaña sigue como estaba y muestra una nota con la orden que la comprueba (`make -C platform l10-comprobar PIEZA=<pieza>`, con `bala`, `sensibilidad` o `informe`, la de `cautelas.py`), nunca una traza.
+
+`make smoke` comprueba que Dash lee el almacén y que el what-if sin cambios coincide con el scorecard, en proceso y por HTTP (`python -m atlantida_dash.comprobar` dentro del contenedor). Dice cuántos objetivos tienen algún guardarraíl incumplido, no cuáles.
+

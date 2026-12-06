@@ -50,6 +50,26 @@ ERRORES_SUPERSET = (
 ERRORES_VISIBLES = ERRORES_SUPERSET
 # Lo que no se ha dibujado aún tiene alguno de estos selectores en el DOM.
 CARGANDO = '[data-test="loading-indicator"], .loading'
+# Con Dash, captura además sus tres pestañas (capturar_dash). Sus avisos (role="alert" de app.py,
+# y la nota de clase aviso-datos con lo de datos.py y paleta.py): algunos son genéricos («no son
+# válidos») y podrían salir en los datos de un panel de Superset, así que solo se buscan en Dash.
+AVISO_DASH = ".aviso-datos"
+ERRORES_DASH = (
+    "Traceback",
+    "Internal Server Error",
+    "El almacén no responde",
+    "El almacén aún no tiene los marts",
+    "El almacén rechaza la clave",
+    "El almacén aún no tiene periodos calculados",
+    "El almacén tarda más de 60 s",
+    "El almacén respondió con un error",
+    "No se encuentra la paleta",
+    "Sin datos del año evaluado",
+    "no es un número",
+    "no son válidos",
+)
+ERRORES_VISIBLES = tuple(dict.fromkeys(ERRORES_SUPERSET + ERRORES_DASH))
+CARGANDO += ', [data-dash-is-loading="true"]'
 VACIO = ("No results were returned for this query", "No se obtuvieron resultados")
 ESPERA_MS = 120_000
 ESPERA_LOGIN_MS = 30_000  # cabe un reintento dentro del límite del paso de CI
@@ -430,6 +450,45 @@ def abre_panel(pagina, base: str, slug: str) -> str:
     return "no" if no_existe.count() and api.status in (403, 404) else "indeterminado"
 
 
+PESTANAS = (
+    ("scorecard", "Scorecard", "#grafico-indices .main-svg"),
+    # la tabla del escenario (o su aviso) llega con la respuesta del callback
+    ("whatif", "What-if", "#tabla-whatif table, #tabla-whatif [role=alert]"),
+    ("informe", "Informe", "[role=article]"),
+)
+
+
+def capturar_dash(pagina, base: str, salida: Path) -> list[str]:
+    errores = []
+    peticiones = _Peticiones(pagina, ("/_dash-update-component", "/_dash-layout"))
+    try:
+        pagina.goto(base)
+        pagina.wait_for_selector(f"#grafico-indices, {AVISO_DASH}", timeout=ESPERA_MS)
+        if not pagina.locator("#grafico-indices").count():  # sin almacén o sin paleta: el aviso
+            avisos = pagina.locator(f"{AVISO_DASH}:visible").all_inner_texts()
+            errores += [f"dash: aviso «{t.strip()}»" for t in avisos]
+            pagina.screenshot(path=str(salida / "dash-aviso.png"), full_page=True)
+            return errores
+        for nombre, pestana, listo in PESTANAS:
+            pagina.get_by_text(pestana, exact=True).first.click()  # Dash 4.4: sin role="tab"
+            try:
+                pagina.locator(listo).first.wait_for(state="visible", timeout=ESPERA_MS)
+                _esperar_quietud(pagina, peticiones)
+            except Exception as e:  # noqa: BLE001
+                errores.append(f"dash/{nombre}: no se dibujó ({type(e).__name__})")
+            texto = pagina.inner_text("body")
+            errores += [f"dash/{nombre}: {e}" for e in errores_en_texto(texto, ERRORES_DASH)]
+            errores += [f"dash/{nombre}: petición {f}" for f in peticiones.tomar_fallos()]
+            alertas = [
+                t for t in pagina.locator("[role=alert]:visible").all_inner_texts() if t.strip()
+            ]
+            errores += [f"dash/{nombre}: aviso «{t.strip()}»" for t in alertas]
+            pagina.screenshot(path=str(salida / f"dash-{nombre}.png"), full_page=True)
+    finally:
+        peticiones.cerrar()
+    return errores
+
+
 def _acceso_del_director(pagina, base, clave, paneles, spec, salida) -> list[str]:
     """director_tfn abre su panel (control: la misma espera sí ve un panel permitido) y recibe la
     señal explícita de «sin permiso» en cada panel ajeno."""
@@ -458,6 +517,7 @@ def main(argv=None) -> int:
     a.add_argument(
         "--superset", default=f"http://127.0.0.1:{os.environ.get('SUPERSET_PORT', '8088')}"
     )
+    a.add_argument("--dash", default=f"http://127.0.0.1:{os.environ.get('DASH_PORT', '8050')}")
     a.add_argument("--salida", required=True)
     args = a.parse_args(argv)
     salida = Path(args.salida)
@@ -513,6 +573,10 @@ def main(argv=None) -> int:
                 )
             except Exception as e:  # noqa: BLE001
                 errores.append(f"director_tfn: {_mensaje(e)}")
+            try:
+                errores += con_pagina(lambda pg: capturar_dash(pg, args.dash, salida))
+            except Exception as e:  # noqa: BLE001
+                errores.append(f"dash: {_mensaje(e)}")
         finally:
             nav.close()
     for x in avisos:
