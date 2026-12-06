@@ -1,0 +1,60 @@
+texto,clase,dato
+Escribidme a ana.perez+hotel@correo.example.com si podéis,correo,ana.perez
+Mi correo: juan_lopez@empresa.example.org,correo,juan_lopez
+Mi móvil es +34 612 345 678; llamad,telefono,612 345 678
+Llamad al 0034612345678 cuanto antes,telefono,612345678
+El fijo de casa es 922 12 34 56,telefono,922 12 34 56
+Con DNI 12345678Z hicimos el registro,documento,12345678Z
+Con DNI 12.345.678-Z hicimos el registro,documento,12.345.678-Z
+mi dni es 12345678-z,documento,12345678-z
+El NIE X1234567L no lo aceptaban,documento,X1234567L
+El NIE X-1234567-L no lo aceptaban,documento,X-1234567-L
+Pasaporte PAB123456 en recepción,pasaporte,PAB123456
+nº de pasaporte: AB1234567,pasaporte,AB1234567
+Me pidieron el pasaporte XDA654321 dos veces,pasaporte,XDA654321
+Pagué con la 4111 1111 1111 1111,tarjeta,4111 1111
+Tarjeta 5500-0000-0000-0004 cobrada dos veces,tarjeta,5500-0000
+Devolvedlo a ES91 2100 0418 4502 0005 1332,iban,2100 0418
+Fotos en https://fotos.example.com/abc,url,fotos.example.com
+Más en www.miblog.example.net,url,miblog
+La recepcionista María Jesús fue un encanto,nombre,María Jesús
+Recepcionista Ana nos ayudó con todo,nombre,Ana
+Atendidos por el Sr. Domínguez en recepción,nombre,Domínguez
+Gracias a Carmen y a Pedro por todo,nombre,Carmen
+Gracias a Carmen y a Pedro por todo,nombre,Pedro
+la camarera ana fue muy maja,nombre,ana
+Doña Pilar nos atendió en el spa,nombre,Pilar
+D.ª Teresa Gil nos atendió,nombre,Teresa
+El masajista Jorge es un crack,nombre,Jorge
+La encargada Susana lo resolvió,nombre,Susana
+El jefe de sala Tomás muy atento,nombre,Tomás
+El portero Luis nos subió las maletas,nombre,Luis
+Me llamo Lucía y repetiré,nombre,Lucía
+En la habitación 512 había ruido,habitacion,512
+La habitación limpísima y el personal muy amable.,ninguna,
+Vinimos en julio de 2025 con dos niños.,ninguna,
+Desayuno de 10 y relación calidad-precio de 9 sobre 10.,ninguna,
+El 3 de marzo llegamos a las 15:30.,ninguna,
+Volveremos en Semana Santa a Gran Canaria.,ninguna,
+El Hotel Atlántida de Adeje es precioso.,ninguna,
+El hotel ADJ y el TFN tienen buenas vistas.,ninguna,
+Pagamos 1.250 euros por 7 noches.,ninguna,
+La rosa del jardín y el sol de la tarde.,ninguna,
+Muy buena atención de recepción.,ninguna,
+Muy tranquilo; el ruido de la calle no se oía. Volveremos en 2026!!,ninguna,
+El hotel MSP y el JAN en Fuerteventura y Gran Canaria.,ninguna,
+Habitación amplia con vistas al mar.,ninguna,
+Soy cliente habitual desde hace años.,ninguna,
+Nací el 12/03/1985 y celebramos aquí mi cumpleaños,fecha_nacimiento,12/03/1985
+Fecha de nacimiento: 7-11-1990 (la pidieron en recepción),fecha_nacimiento,7-11-1990
+Nacida el 2 de mayo de 1979; nos trataron genial,fecha_nacimiento,1979
+Dejamos el coche con matrícula 1234 BCD en el parking,matricula,1234 BCD
+El 4321-KLM se quedó dos días en el garaje,matricula,4321-KLM
+La reserva estaba a nombre de Iratxe Goikoetxea,nombre,Iratxe
+La reserva estaba a nombre de Iratxe Goikoetxea,nombre,Goikoetxea
+Vivimos en Calle Mayor 5 3ºB 28013 Madrid,limite_direccion,Calle Mayor 5
+Mi hijo es celíaco y estoy embarazada,limite_salud,celíaco
+Mi marido va en silla de ruedas y la rampa no funcionaba,limite_salud,silla de ruedas
+Soy musulmán y no había menú sin cerdo,limite_religion,musulmán
+RevPAR de 2025 en MSP y en TFN,ninguna,
+Nació una amistad con otra familia el 3 de marzo.,ninguna,

@@ -1,0 +1,327 @@
+{
+ "conjunto": "vc_plantillas_fuera",
+ "pliegues": 5,
+ "semilla": 0,
+ "corpus": "0462e292c84e",
+ "regla": "validacion_cruzada.py (docstring): F1 de pares aspecto-polaridad para los aspectos, F1 macro para el tono, el más sencillo salvo diferencia clara (IC 95 % pareado por plantillas).",
+ "eleccion": {
+  "aspectos": "clasico_lexico",
+  "tono": "clasico_lexico",
+  "motivos": [
+   "f1_par_aspecto_polaridad: clasico_lexico supera a reglas (+0.096 [+0.058, +0.136]).",
+   "f1_par_aspecto_polaridad: clasico_lexico supera a clasico (+0.392 [+0.339, +0.447]).",
+   "f1_macro_tono: clasico no supera claramente a clasico_lexico (-0.001 [-0.006, +0.004]); el tono lo da clasico_lexico."
+  ],
+  "nombre": "clasico_lexico"
+ },
+ "metricas": {
+  "reglas": [
+   {
+    "metrica": "f1_mencion_micro",
+    "valor": 0.930763,
+    "n": 2586
+   },
+   {
+    "metrica": "f1_par_aspecto_polaridad",
+    "valor": 0.577888,
+    "n": 2586
+   },
+   {
+    "metrica": "exactitud_polaridad",
+    "valor": 0.620876,
+    "n": 15520
+   },
+   {
+    "metrica": "exactitud_polaridad_discordante",
+    "valor": 0.643902,
+    "n": 3075
+   },
+   {
+    "metrica": "exactitud_tono",
+    "valor": 0.6628,
+    "n": 2586
+   },
+   {
+    "metrica": "f1_macro_tono",
+    "valor": 0.60092,
+    "n": 2586
+   },
+   {
+    "metrica": "celdas_una_plantilla",
+    "valor": 0.0,
+    "n": 25
+   },
+   {
+    "metrica": "f1_mencion_micro_ic95_inf",
+    "valor": 0.910765,
+    "n": 165
+   },
+   {
+    "metrica": "f1_mencion_micro_ic95_sup",
+    "valor": 0.949246,
+    "n": 165
+   },
+   {
+    "metrica": "f1_par_aspecto_polaridad_ic95_inf",
+    "valor": 0.519847,
+    "n": 165
+   },
+   {
+    "metrica": "f1_par_aspecto_polaridad_ic95_sup",
+    "valor": 0.631177,
+    "n": 165
+   },
+   {
+    "metrica": "exactitud_polaridad_ic95_inf",
+    "valor": 0.559961,
+    "n": 165
+   },
+   {
+    "metrica": "exactitud_polaridad_ic95_sup",
+    "valor": 0.67707,
+    "n": 165
+   },
+   {
+    "metrica": "f1_macro_tono_ic95_inf",
+    "valor": 0.571922,
+    "n": 165
+   },
+   {
+    "metrica": "f1_macro_tono_ic95_sup",
+    "valor": 0.626385,
+    "n": 165
+   }
+  ],
+  "clasico": [
+   {
+    "metrica": "f1_mencion_micro",
+    "valor": 0.488131,
+    "n": 2586
+   },
+   {
+    "metrica": "f1_par_aspecto_polaridad",
+    "valor": 0.281917,
+    "n": 2586
+   },
+   {
+    "metrica": "exactitud_polaridad",
+    "valor": 0.577544,
+    "n": 5326
+   },
+   {
+    "metrica": "exactitud_polaridad_discordante",
+    "valor": 0.244401,
+    "n": 1027
+   },
+   {
+    "metrica": "exactitud_tono",
+    "valor": 0.974478,
+    "n": 2586
+   },
+   {
+    "metrica": "f1_macro_tono",
+    "valor": 0.974197,
+    "n": 2586
+   },
+   {
+    "metrica": "celdas_una_plantilla",
+    "valor": 0.0,
+    "n": 25
+   },
+   {
+    "metrica": "f1_mencion_micro_ic95_inf",
+    "valor": 0.438303,
+    "n": 165
+   },
+   {
+    "metrica": "f1_mencion_micro_ic95_sup",
+    "valor": 0.536321,
+    "n": 165
+   },
+   {
+    "metrica": "f1_par_aspecto_polaridad_ic95_inf",
+    "valor": 0.236476,
+    "n": 165
+   },
+   {
+    "metrica": "f1_par_aspecto_polaridad_ic95_sup",
+    "valor": 0.324353,
+    "n": 165
+   },
+   {
+    "metrica": "exactitud_polaridad_ic95_inf",
+    "valor": 0.504945,
+    "n": 165
+   },
+   {
+    "metrica": "exactitud_polaridad_ic95_sup",
+    "valor": 0.651049,
+    "n": 165
+   },
+   {
+    "metrica": "f1_macro_tono_ic95_inf",
+    "valor": 0.967738,
+    "n": 165
+   },
+   {
+    "metrica": "f1_macro_tono_ic95_sup",
+    "valor": 0.98015,
+    "n": 165
+   }
+  ],
+  "clasico_lexico": [
+   {
+    "metrica": "f1_mencion_micro",
+    "valor": 0.951453,
+    "n": 2586
+   },
+   {
+    "metrica": "f1_par_aspecto_polaridad",
+    "valor": 0.673933,
+    "n": 2586
+   },
+   {
+    "metrica": "exactitud_polaridad",
+    "valor": 0.70832,
+    "n": 15277
+   },
+   {
+    "metrica": "exactitud_polaridad_discordante",
+    "valor": 0.475399,
+    "n": 3008
+   },
+   {
+    "metrica": "exactitud_tono",
+    "valor": 0.975251,
+    "n": 2586
+   },
+   {
+    "metrica": "f1_macro_tono",
+    "valor": 0.97513,
+    "n": 2586
+   },
+   {
+    "metrica": "celdas_una_plantilla",
+    "valor": 0.0,
+    "n": 25
+   },
+   {
+    "metrica": "f1_mencion_micro_ic95_inf",
+    "valor": 0.931594,
+    "n": 165
+   },
+   {
+    "metrica": "f1_mencion_micro_ic95_sup",
+    "valor": 0.969571,
+    "n": 165
+   },
+   {
+    "metrica": "f1_par_aspecto_polaridad_ic95_inf",
+    "valor": 0.631751,
+    "n": 165
+   },
+   {
+    "metrica": "f1_par_aspecto_polaridad_ic95_sup",
+    "valor": 0.714802,
+    "n": 165
+   },
+   {
+    "metrica": "exactitud_polaridad_ic95_inf",
+    "valor": 0.665662,
+    "n": 165
+   },
+   {
+    "metrica": "exactitud_polaridad_ic95_sup",
+    "valor": 0.749593,
+    "n": 165
+   },
+   {
+    "metrica": "f1_macro_tono_ic95_inf",
+    "valor": 0.969263,
+    "n": 165
+   },
+   {
+    "metrica": "f1_macro_tono_ic95_sup",
+    "valor": 0.980716,
+    "n": 165
+   }
+  ],
+  "tono_como_polaridad": [
+   {
+    "metrica": "f1_mencion_micro",
+    "valor": 0.951453,
+    "n": 2586
+   },
+   {
+    "metrica": "f1_par_aspecto_polaridad",
+    "valor": 0.760377,
+    "n": 2586
+   },
+   {
+    "metrica": "exactitud_polaridad",
+    "valor": 0.799175,
+    "n": 15277
+   },
+   {
+    "metrica": "exactitud_polaridad_discordante",
+    "valor": 0.026596,
+    "n": 3008
+   },
+   {
+    "metrica": "exactitud_tono",
+    "valor": 0.975251,
+    "n": 2586
+   },
+   {
+    "metrica": "f1_macro_tono",
+    "valor": 0.97513,
+    "n": 2586
+   },
+   {
+    "metrica": "celdas_una_plantilla",
+    "valor": 0.0,
+    "n": 25
+   },
+   {
+    "metrica": "f1_mencion_micro_ic95_inf",
+    "valor": 0.931594,
+    "n": 165
+   },
+   {
+    "metrica": "f1_mencion_micro_ic95_sup",
+    "valor": 0.969571,
+    "n": 165
+   },
+   {
+    "metrica": "f1_par_aspecto_polaridad_ic95_inf",
+    "valor": 0.740482,
+    "n": 165
+   },
+   {
+    "metrica": "f1_par_aspecto_polaridad_ic95_sup",
+    "valor": 0.778344,
+    "n": 165
+   },
+   {
+    "metrica": "exactitud_polaridad_ic95_inf",
+    "valor": 0.789393,
+    "n": 165
+   },
+   {
+    "metrica": "exactitud_polaridad_ic95_sup",
+    "valor": 0.808407,
+    "n": 165
+   },
+   {
+    "metrica": "f1_macro_tono_ic95_inf",
+    "valor": 0.969263,
+    "n": 165
+   },
+   {
+    "metrica": "f1_macro_tono_ic95_sup",
+    "valor": 0.980716,
+    "n": 165
+   }
+  ]
+ }
+}

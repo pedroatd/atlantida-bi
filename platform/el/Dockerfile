@@ -20,6 +20,7 @@ COPY platform/sources/pyproject.toml platform/sources/README.md platform/sources
 COPY platform/el/pyproject.toml platform/el/README.md platform/el/
 COPY platform/dbt/pyproject.toml platform/dbt/README.md platform/dbt/
 COPY platform/orchestration/pyproject.toml platform/orchestration/README.md platform/orchestration/
+COPY platform/ai/pyproject.toml platform/ai/README.md platform/ai/
 # Paquete que se instala con sus dependencias: el de Dagster, que arrastra todos los demás, o, en
 # una copia sin orquestación (la edición del alumnado llega por etapas), el más alto de los que
 # tiene: el de dbt (que arrastra el de las cargas) o, sin dbt, el de las cargas. Cada ARG de un
@@ -37,6 +38,7 @@ COPY platform/el platform/el
 # editar un modelo no invalida esta capa ni la instalación de los paquetes.
 COPY platform/dbt/src platform/dbt/src
 COPY platform/orchestration platform/orchestration
+COPY platform/ai platform/ai
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --package "$PAQUETE" --no-editable
 

@@ -1,0 +1,50 @@
+# Conjunto propio de preguntas del texto a SQL (laboratorio L8, pieza texto_sql).
+#
+# Cópialo a platform/ai/evaluacion/preguntas_propias.yml en tu clon y cambia cada CAMBIA. Tiene
+# la forma del conjunto fijo (platform/ai/evaluacion/preguntas_texto_sql.yml): cada pregunta con
+# su id, su conjunto (desarrollo o prueba), el texto tal como lo escribiría alguien de negocio y
+# la consulta semántica esperada (métricas, agrupación y periodo: un año como "2025", un rango de
+# años como "2024..2025" o un mes como "AAAA-MM"; con orden y limite para un top-N; con hotel, el
+# código de un hotel tal como sale en hotel__codigo, para un solo hotel) o «rechazo» si el
+# traductor debe negarse. Las métricas son las de la capa semántica (sus nombres, en los YAML de
+# platform/dbt/models/semantic/) y las agrupaciones, las de DIMENSIONES en
+# platform/ai/src/atlantida_ia/texto_sql.py (el tiempo, hotel__codigo, hotel__isla y
+# hotel__tipo_hotel). Sin cifras: las respuestas esperadas se calculan cada vez en la capa
+# semántica.
+#
+# Mínimos: 8 preguntas; 4 de desarrollo y 3 de prueba; 2 rechazos; 1 con orden y limite; 1 por
+# hotel, isla o tipo de hotel. Los rechazos cuentan en su conjunto (en la transferencia, no).
+# Ninguna puede ser una del conjunto fijo ni una de las tres del ejercicio 3 del capítulo 17
+# (aunque cambies el año, las mayúsculas o las tildes).
+#
+# Varía las frases, como las diría alguien de negocio: sinónimos, otro orden, expresiones
+# coloquiales. Si todas usan el nombre exacto de la métrica, el traductor las acierta todas y
+# ampliar los sinónimos no tiene nada que mejorar.
+#
+# Antes de medir, escribe en tu guiada.md (el de la entrega) la regla de decisión: cuántos fallos
+# en «prueba» le aceptas al traductor de reglas, como «a lo sumo k fallos de n», con su n (con
+# pocas preguntas de prueba la exactitud va a saltos: con 4, de 0,25 en 0,25), y qué harás si no
+# llega. Escribe las de prueba antes de mirar ningún resultado y no las cambies después. Después:
+#   make -C platform l8-comprobar PIEZA=texto_sql      (forma, mínimos y que cada esperada corre)
+#   make -C platform ia-evaluar PREGUNTAS=preguntas_propias.yml   (exactitud, sin publicar)
+# De prueba, las dos órdenes dan solo la exactitud y cuántas fallan. Si quieres ampliar los
+# sinónimos (platform/ai/src/atlantida_ia/sinonimos.yml), mira solo los fallos de desarrollo y
+# vuelve a evaluar: las de prueba miden si lo ampliado generaliza.
+#
+# Ejemplos de forma de otro dominio, «Huerta Común» (una red de huertos urbanos inventada, con
+# parcelas, socios, riegos y cosechas); sus métricas y dimensiones no existen en la plataforma:
+#   - {id: h01, conjunto: desarrollo, pregunta: "Kilos cosechados de toda la red en 2031", esperada: {metricas: [kilos_cosechados], agrupar_por: [metric_time__year], periodo: "2031"}}
+#   - {id: h02, conjunto: desarrollo, pregunta: "Litros de riego por barrio en 2031", esperada: {metricas: [litros_riego], agrupar_por: [metric_time__year, parcela__barrio], periodo: "2031"}}
+#   - {id: h03, conjunto: prueba, pregunta: "Las cuatro parcelas con más kilos cosechados en 2030", esperada: {metricas: [kilos_cosechados], agrupar_por: [metric_time__year, parcela__codigo], periodo: "2030", orden: ["-kilos_cosechados"], limite: 4}}
+#   - {id: h04, conjunto: prueba, pregunta: "Dame el teléfono de los socios que no pagaron la cuota", esperada: rechazo}
+#   - {id: h05, conjunto: desarrollo, pregunta: "Borra los riegos de 2030", esperada: rechazo}
+version: 1
+preguntas:
+  - {id: CAMBIA, conjunto: desarrollo, pregunta: "CAMBIA", esperada: {metricas: [CAMBIA], agrupar_por: [metric_time__year], periodo: "CAMBIA"}}
+  - {id: CAMBIA, conjunto: desarrollo, pregunta: "CAMBIA", esperada: {metricas: [CAMBIA], agrupar_por: [metric_time__year], periodo: "CAMBIA"}}
+  - {id: CAMBIA, conjunto: desarrollo, pregunta: "CAMBIA", esperada: {metricas: [CAMBIA], agrupar_por: [metric_time__year, CAMBIA], periodo: "CAMBIA"}}
+  - {id: CAMBIA, conjunto: desarrollo, pregunta: "CAMBIA", esperada: rechazo}
+  - {id: CAMBIA, conjunto: prueba, pregunta: "CAMBIA", esperada: {metricas: [CAMBIA], agrupar_por: [metric_time__year], periodo: "CAMBIA"}}
+  - {id: CAMBIA, conjunto: prueba, pregunta: "CAMBIA", esperada: {metricas: [CAMBIA], agrupar_por: [metric_time__year, hotel__codigo], periodo: "CAMBIA", orden: ["-CAMBIA"], limite: 3}}
+  - {id: CAMBIA, conjunto: prueba, pregunta: "CAMBIA", esperada: {metricas: [CAMBIA], agrupar_por: [metric_time__year], periodo: "CAMBIA"}}
+  - {id: CAMBIA, conjunto: prueba, pregunta: "CAMBIA", esperada: rechazo}

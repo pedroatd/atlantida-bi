@@ -1,0 +1,20 @@
+{
+  "semilla": 7,
+  "conjuntos": {
+    "entrenamiento": {
+      "filas": 6000,
+      "plantillas": "vistas",
+      "sha256": "2bd3f08f7062ef49c4bc16629b0142f72d1a6f2dc2e4a0d143021edc709ad474"
+    },
+    "validacion": {
+      "filas": 1500,
+      "plantillas": "vistas",
+      "sha256": "1e741b927e12d47973324451e94eff73e022159986694804de9cfe568c49b1ea"
+    },
+    "prueba": {
+      "filas": 1500,
+      "plantillas": "reservadas",
+      "sha256": "0c0802907c41c5104e0fef875e8f1412f3a95c5964e4b848774a2f6c38b18daa"
+    }
+  }
+}

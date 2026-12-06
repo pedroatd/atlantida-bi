@@ -1,0 +1,33 @@
+# Sinónimos del traductor de reglas (texto a consulta semántica sin LLM), sin tildes y en
+# minúsculas. Se escribieron mirando solo las preguntas del conjunto «desarrollo»: las de
+# «prueba» miden si generalizan. Ampliarlos es un ejercicio de L8 (y hay que volver a evaluar).
+metricas:
+  revpar: [revpar, ingreso por habitacion disponible]
+  trevpar: [trevpar, ingreso total por habitacion]
+  goppar: [goppar, beneficio por habitacion]
+  adr: [adr, precio medio, tarifa media]
+  ocupacion: [ocupacion]
+  cuota_directa: [cuota directa, venta directa]
+  tasa_cancelacion_ota: [tasa de cancelacion ota, cancelacion ota, cancelaciones ota, cancelacion de las ota]
+  tasa_cancelacion: [tasa de cancelacion]
+  ingreso_perdido_neto: [ingreso perdido neto, ingreso perdido]
+  nps: [nps, net promoter]
+  tasa_repeticion: [tasa de repeticion, repeticion]
+  lead_time_medio: [antelacion media, lead time]
+  mpi: [mpi]
+  ari: [ari]
+  rgi: [rgi]
+dimensiones:
+  hotel__codigo: [por hotel, cada hotel, hoteles]
+  hotel__isla: [por isla, cada isla]
+  hotel__tipo_hotel: [por tipo de hotel, tipologia]
+granos:
+  metric_time__day: [diaria, diario, por dia, cada dia]
+  metric_time__month: [por mes, mensual, cada mes]
+  metric_time__year: [por ano, anual, cada ano]
+fuera_de_la_capa:
+  dias_max_aspecto_en_rojo: [aspecto en rojo, aspectos en rojo]
+  pickup: [pickup]
+  cac_reserva_neta: [coste de adquisicion]
+  cuota_directa_captacion: [cuota directa de captacion]
+  estancia_media: [estancia media]

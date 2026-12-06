@@ -1,0 +1,15 @@
+# Léxico del modelo de reglas (línea base sin aprendizaje). Raíces sin tildes y en minúsculas:
+# una palabra cuenta si empieza por alguna; las expresiones de varias palabras, si aparecen tal
+# cual. Se puede ampliar como ejercicio (L8): el corpus de validación dice si mejora.
+aspectos:
+  limpieza: [limpi, sucia, sucio, suciedad, polvo, moho, mancha, toalla, sabana, higien, pelos, mugr]
+  ruido: [ruid, silenci, tranquil, insonoriz, portazo, jaleo, musica, fiesta, vecinos, tapones, pegar ojo, descans]
+  climatizacion: [aire, climatiz, temperatura, calor, frio, fresc, calefacc, ventilador, acondicionado]
+  comida: [desayun, cena, comida, buffet, bufe, restaurante, plato, cocina, menu, bebida, comer, gastronom]
+  personal: [personal, recepcion, camarer, trato, atencion, emplead, equipo, staff, servicio de habitaciones, amabilidad]
+  ubicacion: [ubicacion, situado, ubicado, situacion, cerca, lejos, zona, paseo, centro, a pie, andando, localizacion]
+  relacion_calidad_precio: [precio, calidad, caro, barato, pagar, pagamos, merece, vale la pena, euros, relacion]
+  instalaciones: [piscina, gimnasio, spa, instalacion, ascensor, wifi, jardin, hamaca, parking, terraza, zonas comunes]
+positivas: [perfect, excelent, genial, maravill, estupend, impecabl, encant, fantastic, comod, agradabl, amabl, recomend, limpio, limpia, limpios, limpias, limpisim, rico, delicios, bien, buen, mejor, ideal, tranquil, fresc, cerca, barat, merece, gust, de diez, de lujo, una gozada]
+negativas: [mal, pesim, horribl, sucia, sucio, suciedad, ruidos, ruido, caro, lent, decepcion, desastre, imposibl, insoportabl, queja, roto, averi, peor, falt, frio, calor, moho, mugr, lejos, escas, fatal, deja mucho que desear, nadie]
+negadores: ["no", "ni", "nada", "nunca", "sin", "tampoco", "poco"]  # entre comillas: en YAML, no a secas es «false»

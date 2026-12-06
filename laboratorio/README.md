@@ -38,5 +38,12 @@ ningún kit: la construyes tú.
   dos motores, y un *hub* y un satélite de Data Vault incrementales.
 
 
+- [`l08/kit/`](l08/kit/README.md), **L8 · IA aplicada**: sobre una serie de tu proyecto, un
+  detector de anomalías evaluado por inyección y un método de previsión evaluado con un
+  *backtest* frente al estacional ingenuo; el conjunto de evaluación de un texto a SQL sobre tu
+  capa semántica del L7, con doble referencia; y tu nota con las fichas, la base jurídica y la
+  clasificación por el Reglamento de IA.
+
+
 El libro enlaza cada kit como descarga (`lNN-kit.zip`, con el número del laboratorio); también
 puedes copiar la carpeta.

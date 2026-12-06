@@ -79,6 +79,7 @@ smoke: ## Prueba de humo de los servicios que trae esta copia de la plataforma
 	$(SMOKE_API_PROFESOR)
 	./scripts/smoke_h04.sh
 	./scripts/smoke_h05.sh
+	./scripts/smoke_h06.sh
 
 
 el: comprobar-env imagen roles-pms ## Carga el PMS y las fuentes externas en el DWH (ORIGEN=pms|api; REINICIAR=1 desde cero; SOLO=pms|externas)
@@ -153,9 +154,25 @@ else
 	$(ELT_RUN) -e DBT_TARGET=prod -e PYTHONPATH=/orq/src -e PYTHONDONTWRITEBYTECODE=1 -e L7_PIEZA $(L7_MONTAJE) elt python /laboratorio/l07/comprobar.py
 endif
 
+# Laboratorio L8: el comprobador de la parte guiada (../laboratorio/l08/comprobar.py). Monta de solo
+# lectura platform/ai del clon entero en /ia (código, conjunto fijo, conjunto propio, sinónimos y
+# pruebas), por delante del paquete de la imagen (PYTHONPATH). PIEZA=anomalias o prevision ejecuta
+# las pruebas de la pieza sobre el código del clon sin reconstruir la imagen ni arrancar las bases;
+# texto_sql (y todas, sin PIEZA) necesita la capa semántica y el almacén: reconstruye la imagen si el
+# árbol cambió. La pieza viaja como variable.
+L8_MONTAJE_CODIGO = $(L5_MONTAJE) -v $(abspath ai):/ia:ro
+l8-comprobar: export L8_PIEZA = $(PIEZA)
+l8-comprobar: comprobar-env $(if $(filter anomalias prevision,$(PIEZA)),,imagen) ## L8: comprueba las piezas (PIEZA=anomalias|prevision|texto_sql: solo una) y dice OK, sin completar o FALLA
+ifneq ($(filter anomalias prevision,$(PIEZA)),)
+	$(ELT_RUN) --no-deps -e PYTHONPATH=/ia/src:/orq/src -e PYTHONDONTWRITEBYTECODE=1 -e L8_PIEZA $(L8_MONTAJE_CODIGO) elt python /laboratorio/l08/comprobar.py
+else
+	$(ELT_RUN) -e DBT_TARGET=prod -e PYTHONPATH=/ia/src:/orq/src -e PYTHONDONTWRITEBYTECODE=1 -e L8_PIEZA $(L8_MONTAJE_CODIGO) elt python /laboratorio/l08/comprobar.py
+endif
+
 ENTORNO ?= prod
 # make pipeline: carga y almacén; con la capa de IA, también las reseñas (la última definición manda).
 PIPELINE = atlantida-dbt pipeline
+PIPELINE = atlantida-ia pipeline
 
 dbt: comprobar-env imagen ## Ejecuta dbt en el DWH (ARGS="build"; ENTORNO=dev para probar en los esquemas dev_*)
 	$(if $(filter-out prod dev,$(ENTORNO)),$(error ENTORNO debe ser prod o dev),)
@@ -226,6 +243,33 @@ QUE ?= sensor
 orquestar-activar: comprobar-env ## Activa en Dagster el sensor del reloj simulado (QUE=sensor) o las planificaciones (QUE=planificaciones)
 	@COMPOSE="$(COMPOSE)" ./scripts/automatizacion.sh activar $(QUE)
 
+ia: comprobar-env imagen ## IA: reseñas, imputación, previsión, anomalías y segmentación (sin LLM en lite; lo dice)
+	$(ELT_RUN) -e DBT_TARGET=prod elt atlantida-ia todo
+
+ia-modo: comprobar-env imagen ## Qué modo de IA se usaría (con o sin LLM) y por qué
+	$(ELT_RUN) elt atlantida-ia modo
+
+ia-modelo: comprobar-env ## Perfil ai: descarga el modelo de Ollama (OLLAMA_MODEL) y comprueba su digest
+	@[ "$(PROFILE)" = ai ] || { echo "Usa PROFILE=ai (make up PROFILE=ai antes)."; exit 1; }
+	@set -a; . ./.env; set +a; $(COMPOSE) exec -T ollama ollama pull "$${OLLAMA_MODEL:-qwen2.5:0.5b}"
+	$(ELT_RUN) elt atlantida-ia modo
+
+PREGUNTAS ?=
+# Con PREGUNTAS=<fichero de ai/evaluacion> (laboratorio L8) evalúa ese conjunto propio con los
+# sinónimos del clon, de solo lectura, y no publica nada. El nombre viaja como variable de entorno
+# (como PREGUNTA): el shell nunca lo interpreta; con «/» o «..» se rechaza antes de arrancar nada.
+# (los prerrequisitos heredan la variable exportada: se comprueba antes de comprobar-env e imagen).
+ia-evaluar: export PREGUNTAS_L8 = $(if $(findstring /,$(PREGUNTAS))$(findstring ..,$(PREGUNTAS)),$(error PREGUNTAS: solo el nombre de un fichero de platform/ai/evaluacion, sin «/» ni «..»),$(PREGUNTAS))
+ia-evaluar: comprobar-env imagen ## Evalúa el texto a SQL (y el LLM, si lo hay) y publica las métricas (PREGUNTAS=fichero: conjunto propio, sin publicar)
+	$(if $(PREGUNTAS_L8),$(ELT_RUN) -e DBT_TARGET=prod -e IA_SINONIMOS=/clon/sinonimos.yml -v $(abspath ai/evaluacion):/clon/evaluacion:ro -v $(abspath ai/src/atlantida_ia/sinonimos.yml):/clon/sinonimos.yml:ro elt atlantida-ia evaluar-texto-sql --preguntas "/clon/evaluacion/$$PREGUNTAS_L8",$(ELT_RUN) -e DBT_TARGET=prod elt atlantida-ia evaluar-texto-sql)
+
+P ?=
+# La pregunta viaja como variable de entorno (export de make): el shell nunca la interpreta, así que
+# comillas, $(...) o ; en el texto no ejecutan nada.
+preguntar: export PREGUNTA = $(P)
+preguntar: comprobar-env imagen ## Pregunta de negocio en lenguaje natural (P="¿Cuál fue el RevPAR por hotel en 2025?")
+	@[ -n "$$PREGUNTA" ] || { echo 'Uso: make preguntar P="¿Cuál fue el RevPAR por hotel en 2025?"'; exit 1; }
+	$(ELT_RUN) -e DBT_TARGET=prod -e PREGUNTA elt atlantida-ia preguntar --desde-entorno
 
 
 orquestar-parar: comprobar-env ## Detiene en Dagster el sensor del reloj simulado y todas las planificaciones
@@ -278,11 +322,13 @@ openmetadata-quitar: ## Perfil full: detiene OpenMetadata (conserva sus datos)
 .PHONY: l5-comprobar l5-nodo
 .PHONY: l6-comprobar
 .PHONY: l7-comprobar
+.PHONY: l8-comprobar
 .PHONY: airbyte-instalar airbyte-configurar airbyte-sincronizar airbyte-quitar-ranura airbyte-proyecto
 .PHONY: orquestar orquestar-ui orquestar-activar orquestar-parar
 .PHONY: gobierno
 .PHONY: lakehouse
 .PHONY: openmetadata-instalar openmetadata-ingestar openmetadata-quitar
+.PHONY: ia ia-modo ia-modelo ia-evaluar preguntar
 
 # Órdenes de capas que esta copia no tiene (la edición del alumnado llega por etapas): de quién es
 # o con qué laboratorio llega. En la edición completa existen todas y esta regla no se usa con

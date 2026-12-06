@@ -1,0 +1,68 @@
+# Tu conjunto de evaluación de texto a SQL (laboratorio L8), sobre la capa semántica del L7 de tu
+# proyecto. Cópialo a preguntas.yml (junto a l8.yml) y cambia cada COMPLETA.
+#
+# Cada pregunta lleva su id, su conjunto (desarrollo o prueba), el texto tal como lo escribiría
+# alguien de negocio y DOS respuestas de referencia que tienen que coincidir (doble referencia):
+# - esperada: la consulta semántica (las métricas de tu capa semántica; la agrupación, con
+#   metric_time__day, metric_time__month o metric_time__year y tus dimensiones, como
+#   entidad__dimension; y el periodo: un año, "2031"; un rango de años, "2030..2031"; o un mes,
+#   "2031-07"; con orden y limite si es un top-N), que el kit ejecuta con MetricFlow;
+# - sql: la misma pregunta escrita a mano sobre tus marts (una sola consulta select o with), con
+#   las columnas en el orden de MetricFlow: primero las de agrupar_por y después las métricas
+#   (mejor aún, con sus mismos nombres). El periodo va del primer al último día, ambos incluidos.
+#   Las fechas de la agrupación por tiempo, como date: date_trunc('year', …)::date.
+# Una pregunta que el traductor debe negarse a responder (datos personales, escribir en la base,
+# algo que tu capa semántica no tiene) lleva «esperada: rechazo» y ninguna sql.
+#
+# Mínimos: 6 preguntas; 2 de desarrollo y 2 de prueba con respuesta (los rechazos no cuentan);
+# 1 rechazo; 1 agrupada por una dimensión además del tiempo. Sin cifras: las respuestas se
+# calculan cada vez. Antes de medir, escribe en tu nota la regla de decisión: cuántos fallos en
+# «prueba» le aceptarás a un traductor, como «a lo sumo k fallos de n», con su n (con pocas
+# preguntas la exactitud va a saltos), y qué harás si no llega. make texto-sql dice, por
+# conjunto, cuántas preguntas dan lo mismo con las dos referencias (la validación por
+# ejecución); si una no coincide, una de las dos está mal: arréglala antes de usar el conjunto.
+#
+# Un ejemplo de otro dominio, «Huerta Común» (una red de huertos urbanos inventada, con parcelas,
+# socios, riegos y cosechas); sus métricas, dimensiones y tablas no existen en tu proyecto:
+#   - id: h01
+#     conjunto: desarrollo
+#     pregunta: "Kilos cosechados por barrio en 2031"
+#     esperada: {metricas: [kilos_cosechados], agrupar_por: [metric_time__year, parcela__barrio], periodo: "2031"}
+#     sql: >-
+#       select date_trunc('year', c.fecha_cosecha)::date as metric_time__year, p.barrio as parcela__barrio,
+#       sum(c.kilos) as kilos_cosechados from marts.fct_cosecha as c join marts.dim_parcela as p using (parcela_sk)
+#       where c.fecha_cosecha between date '2031-01-01' and date '2031-12-31' group by 1, 2
+#   - id: h02
+#     conjunto: prueba
+#     pregunta: "Dame el teléfono de los socios que no pagaron la cuota"
+#     esperada: rechazo
+version: 1
+preguntas:
+  - id: COMPLETA
+    conjunto: desarrollo
+    pregunta: "COMPLETA: la pregunta, como la escribiría alguien de negocio"
+    esperada: {metricas: [COMPLETA], agrupar_por: [metric_time__year], periodo: "COMPLETA"}
+    sql: "COMPLETA: la misma pregunta en SQL sobre tus marts"
+  - id: COMPLETA
+    conjunto: desarrollo
+    pregunta: "COMPLETA"
+    esperada: {metricas: [COMPLETA], agrupar_por: [metric_time__month], periodo: "COMPLETA"}
+    sql: "COMPLETA"
+  - id: COMPLETA
+    conjunto: desarrollo
+    pregunta: "COMPLETA: una que el traductor debe rechazar"
+    esperada: rechazo
+  - id: COMPLETA
+    conjunto: prueba
+    pregunta: "COMPLETA"
+    esperada: {metricas: [COMPLETA], agrupar_por: [metric_time__year, COMPLETA], periodo: "COMPLETA"}
+    sql: "COMPLETA"
+  - id: COMPLETA
+    conjunto: prueba
+    pregunta: "COMPLETA"
+    esperada: {metricas: [COMPLETA], agrupar_por: [metric_time__year], periodo: "COMPLETA"}
+    sql: "COMPLETA"
+  - id: COMPLETA
+    conjunto: prueba
+    pregunta: "COMPLETA: otra que el traductor debe rechazar"
+    esperada: rechazo

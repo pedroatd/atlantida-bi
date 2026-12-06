@@ -43,6 +43,20 @@ HACE_MENSUAL = ["KPI e índice de logro"]
 # Lo que dice el sensor del reloj que sigue (la última definición manda).
 SIGUE = "Sigue el reloj del PMS del que cargas (con ORIGEN_PMS=api, el de la API del profesor)"
 SIN_RELOJ = "El PMS del que cargas aún no publica su reloj: no hay reloj que seguir."
+from .assets_ia import (  # noqa: E402
+    anomalias_kpi,
+    evaluacion_ia,
+    muestra_llm,
+    prevision_ocupacion,
+    resenas_ia,
+    segmentacion,
+)
+
+DIARIO += [resenas_ia, muestra_llm, prevision_ocupacion, anomalias_kpi]
+MENSUAL |= dg.AssetSelection.assets(segmentacion)
+HACE_DIARIO[1] = "almacén dbt en dos tramos con las reseñas (IA) en medio"
+HACE_DIARIO += ["muestra del LLM (si lo hay)", "previsión", "anomalías"]
+HACE_MENSUAL += ["segmentación de huéspedes"]
 HACE_DIARIO += ["gobierno"]
 HACE_MENSUAL += ["gobierno"]
 HACE_DIARIO += ["lakehouse"]
@@ -81,6 +95,15 @@ cierre_mensual = dg.define_asset_job(
     selection=MENSUAL,
     tags=ETIQUETA,
     description=f"Cierre del mes: {_enumera(HACE_MENSUAL)}.",
+)
+# Sin planificación: manual, desde la interfaz o con make ia-evaluar.
+evaluacion_ia_job = dg.define_asset_job(
+    "evaluacion_ia",
+    selection=dg.AssetSelection.assets(evaluacion_ia),
+    description=(
+        "Evaluación del texto a SQL (y del LLM con reseñas, si lo hay): manual, desde la "
+        "interfaz o con make ia-evaluar."
+    ),
 )
 # Solo los checks de las cargas, sin materializar nada: la frescura (edad real de la última carga)
 # se evalúa aunque no llegue ninguna carga, que es justo cuando importa (planificación parada,

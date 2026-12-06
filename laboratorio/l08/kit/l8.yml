@@ -1,0 +1,23 @@
+# Lo que declaras de la IA aplicada a tu proyecto (L8): make comprobar evalúa con ello tu
+# detector.py, tu metodo.py y tu conjunto de texto a SQL. Cambia cada «COMPLETA».
+# nota_ejemplo.md tiene, en prosa, las decisiones de otro dominio (Huerta Común).
+#
+# Cada «sql» es UNA consulta de solo lectura (select o with, sin «;» en medio) sobre tus marts
+# que devuelve exactamente dos columnas, fecha y valor, con una fila por periodo (día, semana o
+# mes). Un periodo sin fila o con valor nulo es un hueco: el kit lo pasa como NaN. Por ejemplo,
+# en Huerta Común, los kilos cosechados por día:
+#   sql: "select fecha_cosecha as fecha, sum(kilos) as valor from marts.fct_cosecha group by 1"
+version: 1
+anomalias:
+  sql: "COMPLETA: la consulta de tu serie de anomalías (columnas fecha y valor)"
+  temporada: "COMPLETA: los periodos de un ciclo de tu serie: 7 si es diaria, 12 si es mensual"
+prevision:
+  sql: "COMPLETA: la consulta de la serie que prevés (columnas fecha y valor)"
+  temporada: "COMPLETA: 7 si es diaria, 12 si es mensual"
+  horizonte: "COMPLETA: cuántos periodos prevés desde cada origen, como 28 (días) o 6 (meses)"
+  # Los tramos del horizonte en los que se mide el error, cada uno con su primer y su último
+  # periodo (1 es el siguiente al origen); por ejemplo, con horizonte 28:
+  #   tramos: {"1-7": [1, 7], "8-28": [8, 28]}
+  tramos: "COMPLETA: los tramos del horizonte, como {\"1-7\": [1, 7], \"8-28\": [8, 28]}"
+texto_sql:
+  preguntas: preguntas.yml  # tu conjunto de evaluación (cópialo de plantillas/preguntas.yml)

@@ -14,6 +14,10 @@ from .recursos import Cargas, fallo
 
 _MARTS = [k for a in ALMACEN for k in a.keys if k.path[0] in ESQUEMAS_EXPORTADOS]
 _IA: list = []
+from .assets_ia import ASSETS_IA, evaluacion_ia  # noqa: E402
+
+# Las salidas de IA en ml que exporta el lakehouse (la evaluación es manual: no se espera).
+_IA = [k for a in ASSETS_IA if a is not evaluacion_ia for k in a.keys if k.path[0] == "ml"]
 
 
 @dg.asset(

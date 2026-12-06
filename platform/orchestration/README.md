@@ -52,6 +52,7 @@ Recorrido:
   - `ml`, si aparece: las tablas de `ml` que lee el almacén y que ningún asset de tu copia de la plataforma escribe
     (las escribe una capa que aún no tienes); se ven como assets externos, sin materializar.
   - `vault`: el Data Vault del proyecto dbt.
+  - `ia`: los activos de inteligencia artificial (ver «Inteligencia artificial»).
   - `gobierno`: el diccionario, los propietarios y las versiones de los KPI en `meta` (ver «Gobierno»).
   - `lakehouse`: la copia de los marts en Parquet y DuckDB (ver «Lakehouse»).
 - **Lineage**: el linaje completo, desde el PMS. Pulsa un asset para ver de quién depende y quién depende de él.
@@ -95,6 +96,14 @@ Además, todo lo que escribe en el almacén (también `make pipeline`) toma un c
 ejecución lo tiene, la tuya espera y lo dice. El cerrojo se toma por paso, así que `make pipeline` puede colarse
 entre las cargas y dbt de una corrida de Dagster; es correcto porque cada paso es incremental.
 
+## Inteligencia artificial
+
+Los activos de IA (reseñas, imputación, previsión, anomalías, segmentación) forman el grupo `ia`.
+La corrida diaria (`pipeline_diario`) los actualiza y `cierre_mensual` recalcula la segmentación;
+el trabajo manual `evaluacion_ia` repite las evaluaciones y publica las métricas. El almacén va en
+dos tramos de dbt (`almacen` y `almacen_tras_ia`): el segundo depende de las reseñas clasificadas
+(semáforo de aspectos). El *check* `resenas_clasificadas` avisa si quedan reseñas sin clasificar.
+Detalles en `platform/ai/README.md`.
 
 ## Calidad (asset checks)
 

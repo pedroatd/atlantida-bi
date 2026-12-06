@@ -13,6 +13,7 @@ dev = [
   "atlantida-el",
   "atlantida-dbt",
   "atlantida-orq",
+  "atlantida-ia",
   "sqlfluff==4.4.0",
   "sqlfluff-templater-dbt==4.4.0",
 ]
@@ -26,6 +27,7 @@ members = [
   "platform/el",
   "platform/dbt",
   "platform/orchestration",
+  "platform/ai",
 ]
 
 [tool.uv.sources]
@@ -34,6 +36,7 @@ atlantida-sources = { workspace = true }
 atlantida-el = { workspace = true }
 atlantida-dbt = { workspace = true }
 atlantida-orq = { workspace = true }
+atlantida-ia = { workspace = true }
 
 [tool.ruff]
 line-length = 100
@@ -52,6 +55,7 @@ select = ["E", "F", "I", "UP", "B"]
 "platform/el/tests/*.py" = ["E501"]
 "platform/dbt/tests/*.py" = ["E501"]
 "platform/orchestration/tests/*.py" = ["E501"]
+"platform/ai/tests/*.py" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = [
@@ -61,6 +65,7 @@ testpaths = [
   "platform/el/tests",
   "platform/dbt/tests",
   "platform/orchestration/tests",
+  "platform/ai/tests",
 ]
 pythonpath = ["."]
 addopts = "-m 'not red and not lento and not ollama and not superset and not navegador and not libro_render and not exportacion'"

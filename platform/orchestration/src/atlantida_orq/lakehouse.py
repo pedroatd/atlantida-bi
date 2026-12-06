@@ -1,28 +1,14 @@
-"""Pieza del laboratorio L7: el exportador del lakehouse ligero (capítulo 12): los marts exportados
-a Parquet (formato abierto y columnar, cap. 5) y una base DuckDB con una tabla por relación, para
-analizarlos sin la plataforma. Lee como bi_reader (el rol de los paneles: solo marts y ml). No usa
-extensiones de DuckDB (la de PostgreSQL se descargaría de Internet): lee con psycopg y escribe con
-pyarrow, con un esquema Arrow explícito sacado del catálogo. El directorio de destino se sustituye
-de una vez: quien lo esté leyendo nunca ve una exportación a medias.
-
-Casi todo está hecho: qué esquemas se exportan, cómo se leen las relaciones y sus columnas del
-catálogo, la escritura por lotes de cada Parquet y la sustitución atómica del destino. Te faltan
-dos funciones, marcadas con «COMPLETA»:
-
-- tipo_arrow: el tipo de cada columna en Parquet (cap. 5: un formato columnar guarda cada columna
-  con un tipo; si el tipo no conserva el valor, la exportación miente o falla);
-- _duckdb: la base DuckDB que permite consultar con SQL los Parquet exportados (cap. 12: el
-  mismo fichero abierto lo leen dos motores distintos).
-
-Mientras tengan su marca, lanzan NotImplementedError: el asset lakehouse y make -C platform
-lakehouse fallan con una línea «sin completar: …» y la exportación anterior sigue intacta. Las
-pruebas de esta pieza (test_lakehouse_* y test_duckdb_* de test_piezas_l07.py) dicen lo que se
-espera; compruébalas con make -C platform l7-comprobar PIEZA=lakehouse."""
+"""Lakehouse ligero (capítulo 12, laboratorio L7): los marts exportados a Parquet (formato abierto
+y columnar) y una base DuckDB con una tabla por relación, para analizarlos sin la plataforma.
+Lee como bi_reader (el rol de los paneles: solo marts y ml). No usa extensiones de DuckDB (la de
+PostgreSQL se descargaría de Internet): lee con psycopg y escribe con pyarrow, con un esquema
+Arrow explícito sacado del catálogo. El directorio de destino se sustituye de una vez: quien lo
+esté leyendo nunca ve una exportación a medias."""
 
 from __future__ import annotations
 
 import json
-import re  # noqa: F401 (para tipo_arrow)
+import re
 import shutil
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -51,15 +37,17 @@ _TIPOS = {
 
 
 def tipo_arrow(tipo_pg: str) -> tuple[pa.DataType, str]:
-    """(tipo Arrow, conversión SQL) para un tipo tal como lo escribe format_type() de PostgreSQL
-    (p. ej. «integer», «numeric(12,2)» o «character varying(40)»). La conversión es el sufijo que
-    se añade a la columna en el SELECT («::…»), o "" si no hace falta ninguna."""
-    # COMPLETA: elige, para cada forma de tipo_pg, un tipo de Arrow que guarde el valor sin
-    # perderlo; si Parquet no tiene un tipo equivalente, la conversión SQL que lo deja en uno que
-    # sí tenga (cap. 5, tipos y formato columnar). _TIPOS ya resuelve los tipos sin parámetros;
-    # te faltan los que llevan precisión o longitud entre paréntesis y los que no tienen
-    # equivalente. re ya está importado. Las pruebas test_lakehouse_* dicen cada caso.
-    raise NotImplementedError("completa lakehouse.tipo_arrow (laboratorio L7, pieza lakehouse)")
+    """(tipo Arrow, conversión SQL) para un tipo de format_type(). numeric sin precisión pasa a
+    double (puede no caber en decimal128); los tipos sin equivalente (json, arrays), a texto."""
+    if m := re.fullmatch(r"numeric\((\d+),(\d+)\)", tipo_pg):
+        return pa.decimal128(int(m[1]), int(m[2])), ""
+    if tipo_pg == "numeric":
+        return pa.float64(), "::double precision"
+    if tipo_pg.startswith("character varying") or tipo_pg.startswith("character("):
+        return pa.string(), ""
+    if tipo_pg in _TIPOS:
+        return _TIPOS[tipo_pg], ""
+    return pa.string(), "::text"
 
 
 @dataclass(frozen=True)
@@ -130,13 +118,13 @@ def _duckdb(carpeta: Path, relaciones: Sequence[str]) -> Path:
         d.execute("set memory_limit = '512MB'")
         d.execute("set threads = 2")
         d.execute("set preserve_insertion_order = false")
-        # COMPLETA: crea en la base d una tabla «esquema».«tabla» por cada relación de la lista
-        # (cada una viene como "esquema.tabla"), con el contenido del Parquet que exportar dejó en
-        # carpeta/parquet/<esquema>/<tabla>.parquet: DuckDB lee Parquet directamente (cap. 12,
-        # lakehouse ligero); aquí, una tabla y no una vista. Ojo con los nombres y las rutas que el
-        # SQL ve como texto: una comilla simple en la ruta no debe romper la orden. Las pruebas
-        # test_duckdb_* dicen cada caso.
-        raise NotImplementedError("completa lakehouse._duckdb (laboratorio L7, pieza lakehouse)")
+        for rel in relaciones:
+            esquema, tabla = rel.split(".")
+            parquet = str(carpeta / "parquet" / esquema / f"{tabla}.parquet").replace("'", "''")
+            d.execute(f'create schema if not exists "{esquema}"')
+            d.execute(
+                f'create table "{esquema}"."{tabla}" as select * from read_parquet(\'{parquet}\')'
+            )
     return ruta
 
 

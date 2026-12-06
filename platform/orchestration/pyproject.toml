@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = "==3.12.*"
 dependencies = [
   "atlantida-def", "atlantida-el", "atlantida-dbt",
+  "atlantida-ia",
   "dagster==1.13.25", "dagster-webserver==1.13.25", "dagster-postgres==0.29.25",
   "dagster-dbt==0.29.25",
   "duckdb==1.5.6", "pyarrow==25.0.1",
@@ -33,3 +34,4 @@ packages = ["src/atlantida_orq"]
 atlantida-def = { workspace = true }
 atlantida-el = { workspace = true }
 atlantida-dbt = { workspace = true }
+atlantida-ia = { workspace = true }

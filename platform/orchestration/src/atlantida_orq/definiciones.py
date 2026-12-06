@@ -43,6 +43,13 @@ JOBS: list = [
     vigilancia,
 ]
 SENSORES: list = [reloj_simulado, relanzar_cubiertos]
+# meta.modelo_ia y ml.resena_aspecto no son externos: los materializa assets_ia.resenas_ia.
+from .assets_ia import ASSETS_IA, CHECKS_IA  # noqa: E402
+from .planificacion import evaluacion_ia_job  # noqa: E402
+
+ASSETS += ASSETS_IA
+CHECKS += CHECKS_IA
+JOBS.append(evaluacion_ia_job)
 from .assets_gobierno import gobierno  # noqa: E402
 from .checks_gobierno import CHECKS_GOBIERNO  # noqa: E402
 
