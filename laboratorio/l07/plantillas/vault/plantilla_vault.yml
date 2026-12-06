@@ -1,0 +1,27 @@
+# Plantilla de las pruebas de tus modelos de Data Vault (cap. 12), para la pieza «vault» del
+# laboratorio L7. Cópiala a platform/dbt/models/vault/ con otro nombre (p. ej. _vault_l7.yml):
+# nunca escribas en _vault.yml, que es de la plataforma. Cambia cada nombre marcado con CAMBIA por
+# el de tu modelo o tu columna, añade un bloque por cada modelo tuyo y quita los que no tengas.
+#
+# Lo que pide make -C platform l7-comprobar PIEZA=vault, y en verde:
+#   - en cada hub_ y cada lnk_, unique y not_null en su clave hash (la de un link, hk_lnk_…);
+#   - en cada sat_, unique en su clave hash junto con fecha_carga (una versión por instante);
+#   - en cada lnk_, relationships de la clave hash de cada padre hacia su hub.
+#
+# Ejemplo de Huerta Común (no Atlántida): en hub_parcela, la columna hk_parcela lleva
+# [unique, not_null]; en lnk_parcela_socio, hk_lnk_parcela_socio lleva [unique, not_null], y
+# hk_parcela y hk_socio llevan relationships hacia hub_parcela y hub_socio.
+version: 2
+models:
+  - name: plantilla_hub  # CAMBIA: hub_<concepto>
+    columns:
+      - {name: hk_cambia, data_tests: [unique, not_null]}  # CAMBIA: su clave hash
+  - name: plantilla_link  # CAMBIA: lnk_<relación>
+    columns:
+      - {name: hk_lnk_cambia, data_tests: [unique, not_null]}  # CAMBIA: hk_lnk_<relación>
+      - name: hk_reserva  # CAMBIA: una entrada como esta por cada padre
+        data_tests:
+          - relationships: {arguments: {to: ref('hub_reserva'), field: hk_reserva}}
+  - name: plantilla_satelite  # CAMBIA: sat_<concepto>
+    data_tests:
+      - unique: {arguments: {column_name: "hk_cambia || '-' || fecha_carga"}}  # CAMBIA: hk_…

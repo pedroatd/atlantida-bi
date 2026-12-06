@@ -1,0 +1,142 @@
+version: 2
+# Capa semántica (MetricFlow): entidades, dimensiones y medidas sobre los hechos de marts_core.
+# Las métricas base están en metricas_base.yml y los KPI, generados desde atlantida.yml, en
+# kpis_generado.yml. Consultas: atlantida-dbt semantica (o mf query desde platform/dbt).
+semantic_models:
+  - name: hoteles
+    description: Hotel (versión vigente) para agrupar por hotel, isla o tipología.
+    model: ref('dim_hotel_actual')
+    entities:
+      - {name: hotel, type: primary, expr: hotel_id}
+    dimensions:
+      - {name: codigo, type: categorical}
+      - {name: isla, type: categorical}
+      - {name: tipo_hotel, type: categorical}
+
+  - name: inventario_diario
+    description: Inventario diario por hotel (snapshot periódico).
+    model: ref('fct_ocupacion_diaria')
+    defaults: {agg_time_dimension: fecha}
+    entities:
+      - {name: hotel_dia, type: primary, expr: "hotel_id || '-' || fecha"}
+      - {name: hotel, type: foreign, expr: hotel_id}
+    dimensions:
+      - {name: fecha, type: time, type_params: {time_granularity: day}}
+    measures:
+      - {name: habitaciones_disponibles, agg: sum, expr: disponibles}
+      - {name: habitaciones_disponibles_str, agg: sum, expr: habitaciones}
+
+  - name: noches
+    description: Noches de habitación vendidas (grano noche × habitación).
+    model: ref('fct_noche_estancia')
+    defaults: {agg_time_dimension: fecha_estancia}
+    entities:
+      - {name: noche, type: primary, expr: noche_id}
+      - {name: hotel, type: foreign, expr: hotel_id}
+    dimensions:
+      - {name: fecha_estancia, type: time, type_params: {time_granularity: day}}
+      - {name: tipo_canal, type: categorical}
+    measures:
+      - {name: noches_vendidas, agg: sum, expr: "1"}
+      - {name: noches_vendidas_directo, agg: sum, expr: "case when es_directo then 1 else 0 end"}
+      - {name: ingreso_habitaciones, agg: sum, expr: ingreso_habitacion}
+      - {name: comisiones, agg: sum, expr: comision}
+
+  - name: cargos
+    description: Otros ingresos (cargos de folio) por fecha de servicio.
+    model: ref('fct_cargo_folio')
+    defaults: {agg_time_dimension: fecha_servicio}
+    entities:
+      - {name: cargo, type: primary, expr: cargo_id}
+      - {name: hotel, type: foreign, expr: hotel_id}
+    dimensions:
+      - {name: fecha_servicio, type: time, type_params: {time_granularity: day}}
+      - {name: departamento, type: categorical}
+    measures:
+      - {name: ingreso_otros, agg: sum, expr: importe}
+
+  - name: costes
+    description: Costes operativos imputados por hotel y fecha.
+    model: ref('fct_coste')
+    defaults: {agg_time_dimension: fecha_coste}
+    entities:
+      - {name: coste, type: primary, expr: coste_id}
+      - {name: hotel, type: foreign, expr: hotel_id}
+    dimensions:
+      - {name: fecha_coste, type: time, type_params: {time_granularity: day}}
+      - {name: categoria, type: categorical}
+    measures:
+      - {name: coste_total, agg: sum, expr: importe}
+      - {name: coste_marketing_atribuido, agg: sum, expr: "case when categoria = 'marketing' then importe else 0 end"}
+
+  - name: reservas
+    description: >-
+      Reservas. Por fecha de creación (por defecto) o por cohorte de llegada (medidas con
+      agg_time_dimension fecha_llegada). Las «netas» de aquí llevan el sufijo _actual: usan el
+      estado actual, no el estado al corte del periodo (madurez) de marts_kpi; por eso los KPI que
+      dependen de ellas no están en la capa semántica.
+    model: ref('fct_reserva')
+    defaults: {agg_time_dimension: fecha_reserva}
+    entities:
+      - {name: reserva, type: primary, expr: reserva_id}
+      - {name: hotel, type: foreign, expr: hotel_id}
+    dimensions:
+      - {name: fecha_reserva, type: time, type_params: {time_granularity: day}}
+      - {name: fecha_llegada, type: time, type_params: {time_granularity: day}}
+      - {name: tipo_canal, type: categorical}
+    measures:
+      - {name: reservas_creadas, agg: sum, expr: "1"}
+      - {name: lead_time, agg: sum, expr: lead_time_dias}
+      - {name: reservas_netas_actual, agg: sum, expr: "case when es_cancelada then 0 else 1 end"}
+      - {name: noches_por_reserva_actual, agg: sum, expr: "case when es_cancelada then 0 else noches end"}
+      - {name: noches_reservadas_directo_actual, agg: sum, expr: "case when es_cancelada or not es_directo then 0 else noches end"}
+      - {name: reservas_llegada, agg: sum, expr: "1", agg_time_dimension: fecha_llegada}
+      - {name: reservas_canceladas_llegada, agg: sum, expr: "case when es_cancelacion_cliente then 1 else 0 end", agg_time_dimension: fecha_llegada}
+      - {name: reservas_llegada_ota, agg: sum, expr: "case when es_ota then 1 else 0 end", agg_time_dimension: fecha_llegada}
+      - {name: reservas_canceladas_llegada_ota, agg: sum, expr: "case when es_ota and es_cancelacion_cliente then 1 else 0 end", agg_time_dimension: fecha_llegada}
+      - {name: ingreso_reservado, agg: sum, expr: importe_total_eur, agg_time_dimension: fecha_llegada}
+      - {name: ingreso_cancelado, agg: sum, expr: "case when es_cancelacion_cliente then importe_total_eur else 0 end", agg_time_dimension: fecha_llegada}
+      - {name: penalizaciones_retenidas, agg: sum, expr: importe_penalizacion_cliente, agg_time_dimension: fecha_llegada}
+      - {name: ingreso_reventa, agg: sum, expr: ingreso_reventa_eur, agg_time_dimension: fecha_llegada}
+
+  - name: resenas
+    description: Reseñas por fecha de publicación.
+    model: ref('fct_resena')
+    defaults: {agg_time_dimension: fecha_publicacion}
+    entities:
+      - {name: resena, type: primary, expr: resena_id}
+      - {name: hotel, type: foreign, expr: hotel_id}
+    dimensions:
+      - {name: fecha_publicacion, type: time, type_params: {time_granularity: day}}
+      - {name: fuente, type: categorical}
+    measures:
+      - {name: promotores, agg: sum, expr: "case when es_promotor then 1 else 0 end"}
+      - {name: detractores, agg: sum, expr: "case when es_detractor then 1 else 0 end"}
+      - {name: respuestas_recomendacion, agg: sum, expr: "case when tiene_recomendacion then 1 else 0 end"}
+
+  - name: estancias_huesped
+    description: Estancias finalizadas del titular (golden record) por fecha de llegada.
+    model: ref('fct_estancia_huesped')
+    defaults: {agg_time_dimension: fecha_llegada}
+    entities:
+      - {name: estancia_huesped, type: primary, expr: "reserva_id || '-' || huesped_golden_id"}
+      - {name: hotel, type: foreign, expr: hotel_id}
+    dimensions:
+      - {name: fecha_llegada, type: time, type_params: {time_granularity: day}}
+    measures:
+      - {name: huespedes_con_estancia, agg: count_distinct, expr: huesped_golden_id}
+      - {name: huespedes_repetidores, agg: count_distinct, expr: "case when repite_24m then huesped_golden_id end"}
+
+  - name: compset
+    description: Informe diario del compset, ponderado por el inventario propio (base STR).
+    model: ref('fct_compset_diario')
+    defaults: {agg_time_dimension: fecha}
+    entities:
+      - {name: compset_dia, type: primary, expr: "hotel_id || '-' || fecha"}
+      - {name: hotel, type: foreign, expr: hotel_id}
+    dimensions:
+      - {name: fecha, type: time, type_params: {time_granularity: day}}
+    measures:
+      - {name: ocupacion_compset_ponderada, agg: sum, expr: "case when tiene_dato then ocupacion_compset * habitaciones_str else 0 end"}
+      - {name: revpar_compset_ponderado, agg: sum, expr: "case when tiene_dato then revpar_compset * habitaciones_str else 0 end"}
+      - {name: peso_compset, agg: sum, expr: "case when tiene_dato then habitaciones_str else 0 end"}

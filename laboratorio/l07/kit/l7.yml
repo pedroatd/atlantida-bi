@@ -1,0 +1,24 @@
+# Lo que declaras de la capa semántica, el lakehouse y el Data Vault de tu proyecto (L7): make
+# comprobar mira que tu proyecto dbt del kit del L4 y tu lakehouse lo cumplen. Cambia cada
+# «COMPLETA». nota_ejemplo.md tiene, en prosa, las decisiones de otro dominio.
+version: 1
+semantica:
+  tiempo: "COMPLETA: el modelo de tu time spine, como metricflow_time_spine"
+  metricas:                 # una por KPI de tu documento de definición; al menos tres
+    - kpi: "COMPLETA: el KPI, con el nombre de tu documento de definición"
+      metrica: "COMPLETA: el name de su métrica en models/semantic/"
+      tipo: "COMPLETA: simple (una medida), ratio (un cociente) o derived (una fórmula)"
+    - kpi: "COMPLETA: otro KPI"
+      metrica: "COMPLETA: su métrica"
+      tipo: "COMPLETA: simple, ratio o derived"
+    - kpi: "COMPLETA: un KPI que sea un cociente"
+      metrica: "COMPLETA: su métrica"
+      tipo: "COMPLETA: ratio"
+lakehouse:
+  esquemas: ["COMPLETA: el esquema de tus marts, como marts"]   # una lista
+  consultas: consultas/     # la carpeta de tus consultas (al menos dos *.sql)
+vault:
+  proceso: "COMPLETA: el proceso de negocio que guarda tu vault, en una frase"
+  # La columna de staging con la fecha de carga: auto busca _loaded_at (carga con dlt) y
+  # _airbyte_extracted_at (con Airbyte); si la tuya se llama de otra forma, pon su nombre.
+  columna_carga: auto

@@ -1,0 +1,86 @@
+version: 2
+models:
+  - name: hub_hotel
+    columns:
+      - {name: hk_hotel, data_tests: [unique, not_null]}
+  - name: hub_canal
+    columns:
+      - {name: hk_canal, data_tests: [unique, not_null]}
+  - name: hub_huesped
+    columns:
+      - {name: hk_huesped, data_tests: [unique, not_null]}
+  - name: hub_reserva
+    columns:
+      - {name: hk_reserva, data_tests: [unique, not_null]}
+  - name: lnk_reserva
+    columns:
+      - {name: hk_lnk_reserva, data_tests: [unique, not_null]}
+      - name: hk_reserva
+        data_tests:
+          - relationships: {arguments: {to: ref('hub_reserva'), field: hk_reserva}}
+      - name: hk_huesped
+        data_tests:
+          - relationships: {arguments: {to: ref('hub_huesped'), field: hk_huesped}}
+      - name: hk_hotel
+        data_tests:
+          - relationships: {arguments: {to: ref('hub_hotel'), field: hk_hotel}}
+      - name: hk_canal
+        data_tests:
+          - relationships: {arguments: {to: ref('hub_canal'), field: hk_canal}}
+  - name: sat_reserva
+    data_tests:
+      - unique: {arguments: {column_name: "hk_reserva || '-' || fecha_carga"}}
+  - name: sat_huesped
+    data_tests:
+      - unique: {arguments: {column_name: "hk_huesped || '-' || fecha_carga"}}
+  - name: sat_hotel
+    data_tests:
+      - unique: {arguments: {column_name: "hk_hotel || '-' || fecha_carga"}}
+
+unit_tests:
+  # Dos cambios de la misma reserva en una carga (ya había una versión guardada): quedan las dos
+  # versiones nuevas; la tercera fila repite la anterior y no entra.
+  - name: sat_reserva_dos_cambios_en_el_mismo_lote
+    model: sat_reserva
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: ref('stg_pms__reservas')
+        rows:
+          - {localizador: R1, cargado_en: "2026-01-02 00:00:00+00", actualizado_en: "2026-01-02 00:00:00+00", estado: confirmada, divisa: EUR}
+          - {localizador: R1, cargado_en: "2026-01-03 00:00:00+00", actualizado_en: "2026-01-03 00:00:00+00", estado: cancelada, divisa: EUR}
+          - {localizador: R1, cargado_en: "2026-01-04 00:00:00+00", actualizado_en: "2026-01-04 00:00:00+00", estado: cancelada, divisa: EUR}
+      - input: this
+        format: sql
+        rows: |
+          select
+              md5('R1') as hk_reserva,
+              '2026-01-01 00:00:00+00'::timestamptz as fecha_carga,
+              'viejo' as hashdiff,
+              'pendiente' as estado,
+              null::date as fecha_llegada,
+              null::date as fecha_salida,
+              null::numeric as importe_total,
+              'EUR' as divisa
+    expect:
+      rows:
+        - {fecha_carga: "2026-01-02 00:00:00+00", estado: confirmada}
+        - {fecha_carga: "2026-01-03 00:00:00+00", estado: cancelada}
+
+  # Primera carga con dos versiones de la misma reserva y una repetida: solo entran los cambios.
+  - name: sat_reserva_primera_carga_colapsa_repeticiones
+    model: sat_reserva
+    overrides:
+      macros:
+        is_incremental: false
+    given:
+      - input: ref('stg_pms__reservas')
+        rows:
+          - {localizador: R1, cargado_en: "2026-01-02 00:00:00+00", actualizado_en: "2026-01-02 00:00:00+00", estado: confirmada}
+          - {localizador: R1, cargado_en: "2026-01-03 00:00:00+00", actualizado_en: "2026-01-03 00:00:00+00", estado: confirmada}
+          - {localizador: R1, cargado_en: "2026-01-04 00:00:00+00", actualizado_en: "2026-01-04 00:00:00+00", estado: Confirmada}
+    expect:
+      rows:
+        - {fecha_carga: "2026-01-02 00:00:00+00", estado: confirmada}
+        - {fecha_carga: "2026-01-04 00:00:00+00", estado: Confirmada}

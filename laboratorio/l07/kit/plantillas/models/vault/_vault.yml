@@ -1,0 +1,26 @@
+# Plantilla de las pruebas de tus modelos de Data Vault (laboratorio L7). Cópiala a models/vault/
+# del kit del L4. Cambia cada nombre marcado con COMPLETA por el de tu modelo o tu columna, añade
+# un bloque por cada modelo tuyo y quita los que no tengas.
+#
+# Lo que pide make comprobar:
+#   - en cada hub_ y cada lnk_, unique y not_null en su clave hash (la de un link, hk_lnk_…);
+#   - en cada sat_, unique en su clave hash junto con fecha_carga (una versión por instante).
+# La prueba relationships de cada padre de un link hacia su hub es opcional, pero dice si las dos
+# claves se calculan igual.
+#
+# Ejemplo de Huerta Común (no tu proyecto): en hub_parcela, hk_parcela lleva [unique, not_null];
+# en sat_parcela, el unique va sobre "hk_parcela || '-' || fecha_carga".
+version: 2
+models:
+  - name: plantilla_hub  # COMPLETA: hub_<concepto>
+    columns:
+      - {name: hk_completa, data_tests: [unique, not_null]}  # COMPLETA: su clave hash
+  - name: plantilla_link  # COMPLETA: lnk_<relación>
+    columns:
+      - {name: hk_lnk_completa, data_tests: [unique, not_null]}  # COMPLETA: hk_lnk_<relación>
+      - name: hk_padre_uno  # COMPLETA: la clave de un padre (una entrada por padre)
+        data_tests:
+          - relationships: {arguments: {to: ref('plantilla_hub'), field: hk_completa}}
+  - name: plantilla_satelite  # COMPLETA: sat_<concepto>
+    data_tests:
+      - unique: {arguments: {column_name: "hk_completa || '-' || fecha_carga"}}  # COMPLETA: hk_…

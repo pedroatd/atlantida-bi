@@ -1,0 +1,14 @@
+# Lo que el laboratorio L7 añade a dbt_project.yml del kit del L4: añade estas claves a su bloque
+# models: proyecto: (junto a staging y marts, que no cambian). La time spine va a su propio esquema,
+# tiempo, como tabla, y tus modelos de Data Vault al esquema vault. En el destino dev, tu macro
+# generate_schema_name del L6 les antepone dev_ (dev_tiempo y dev_vault), como a las demás capas.
+#
+# Ejemplo de Huerta Común (no tu proyecto): su dbt_project.yml tiene, bajo models: huerta:, los
+# bloques staging, marts, meta, tiempo y vault.
+models:
+  proyecto:
+    tiempo:
+      +schema: tiempo
+      +materialized: table
+    vault:
+      +schema: vault

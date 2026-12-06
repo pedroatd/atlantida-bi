@@ -1,27 +1,17 @@
-"""Pieza 1 del laboratorio L6: el esquema de cada tabla cargada frente al contrato de la fuente.
+"""El esquema de cada tabla cargada frente al contrato de la fuente (capítulo 15: la señal
+«esquema» de la observabilidad y el contrato de datos de la fuente).
 
-Es la señal «esquema» de la observabilidad de los datos y el contrato de datos de la fuente
-(cap. 15): antes de mirar los valores, se comprueba que llegan las columnas acordadas. El check
-esquema_cargas_pms (checks_gobierno.py) lee, para cada tabla de raw_pms, sus columnas en
-information_schema y las del contrato (platform/definicion/contrato_pms.yml), llama a
-comparar_esquema y publica el resultado en Dagster, un check «esquema» por tabla. Lo que falta es
-comparar_esquema. Sus reglas, solo con nombres de columnas (nunca valores):
+Compara nombres de columnas, nunca valores:
 
-- una tabla sin cargar todavía (observadas es None) no incumple el contrato: se comprobará tras
-  la primera carga, y la descripción lo dice («sin cargar»);
-- las columnas técnicas que añade la carga (TECNICAS: todo nombre que empiece por «_») no
-  cuentan, ni en la tabla ni en el contrato;
-- si falta una columna del contrato, ERROR: lo que la usa después se quedará sin ella;
-- si solo sobra una columna, WARN: la fuente ha cambiado y el contrato aún no lo recoge;
-- con faltas y sobras a la vez, ERROR;
-- si coinciden (en cualquier orden), correcto y sin severidad.
+- una tabla sin cargar todavía no incumple el contrato: se comprobará tras la primera carga;
+- las columnas técnicas que añade la carga (todo nombre que empiece por «_», como _dlt_id,
+  _loaded_at u _origen) no cuentan;
+- si falta una columna del contrato, ERROR: lo que la usa (staging, marts) se quedará sin ella;
+- si sobra una columna, WARN: la fuente ha cambiado y el contrato no lo recoge todavía;
+- con faltas y sobras a la vez, ERROR.
 
-La descripción nombra la tabla y las columnas que faltan o sobran. Ningún resultado es
-bloqueante: el check avisa y la corrida sigue.
-
-Mientras comparar_esquema tenga su marca «COMPLETA», lanza NotImplementedError: las definiciones
-cargan y el check aparece en aviso «sin completar: completa …», y fallan las pruebas de la pieza
-(make -C platform l6-comprobar PIEZA=esquema). Al completarla, borra su marca."""
+Ninguno es bloqueante: el check avisa y la corrida sigue. checks_gobierno.py lo convierte en un
+asset check por tabla de raw_pms."""
 
 from __future__ import annotations
 
@@ -51,7 +41,38 @@ def comparar_esquema(
 ) -> ResultadoEsquema:
     """esperadas: las columnas del contrato; observadas: las de la tabla cargada, o None si la
     tabla aún no existe («sin cargar»)."""
-    # COMPLETA: ¿qué columnas no cuentan para la comparación, y qué dice el docstring del módulo
-    # de una tabla que aún no existe? ¿Qué diferencia hay entre lo que falta y lo que sobra? ¿Qué
-    # ayuda ya hecha sirve para escribir la descripción?
-    raise NotImplementedError("completa esquema.comparar_esquema (laboratorio L6, pieza esquema)")
+    if observadas is None:
+        return ResultadoEsquema(
+            tabla,
+            True,
+            None,
+            f"{tabla}: sin cargar; el esquema se comprobará tras la primera carga.",
+            (),
+            (),
+        )
+    vistas = {c for c in observadas if not c.startswith(TECNICAS)}
+    contrato = [c for c in esperadas if not c.startswith(TECNICAS)]
+    faltan = tuple(c for c in contrato if c not in vistas)
+    sobran = tuple(c for c in observadas if c in vistas and c not in set(contrato))
+    if not faltan and not sobran:
+        return ResultadoEsquema(
+            tabla,
+            True,
+            None,
+            f"{tabla}: las {len(contrato)} columnas del contrato, ni más ni menos.",
+            (),
+            (),
+        )
+    partes = []
+    if faltan:
+        partes.append(f"faltan {len(faltan)} columnas del contrato ({_lista(faltan)})")
+    if sobran:
+        partes.append(f"sobran {len(sobran)} columnas que el contrato no recoge ({_lista(sobran)})")
+    return ResultadoEsquema(
+        tabla,
+        False,
+        "ERROR" if faltan else "WARN",
+        f"{tabla}: {'; '.join(partes)}.",
+        faltan,
+        sobran,
+    )

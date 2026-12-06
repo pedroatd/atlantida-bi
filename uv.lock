@@ -301,8 +301,10 @@ dependencies = [
     { name = "dagster-dbt" },
     { name = "dagster-postgres" },
     { name = "dagster-webserver" },
+    { name = "duckdb" },
     { name = "httpx" },
     { name = "psycopg", extra = ["binary"] },
+    { name = "pyarrow" },
     { name = "pyyaml" },
     { name = "sqlalchemy" },
 ]
@@ -316,8 +318,10 @@ requires-dist = [
     { name = "dagster-dbt", specifier = "==0.29.25" },
     { name = "dagster-postgres", specifier = "==0.29.25" },
     { name = "dagster-webserver", specifier = "==1.13.25" },
+    { name = "duckdb", specifier = "==1.5.6" },
     { name = "httpx", specifier = "==0.28.1" },
     { name = "psycopg", extras = ["binary"], specifier = "==3.3.6" },
+    { name = "pyarrow", specifier = "==25.0.1" },
     { name = "pyyaml", specifier = "==6.0.3" },
     { name = "sqlalchemy", specifier = "==2.0.49" },
 ]

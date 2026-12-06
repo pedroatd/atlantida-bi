@@ -1,0 +1,11 @@
+# Nunca a git: lo que genera dbt y mf (en copias del proyecto), tu lakehouse, la extensión de
+# DuckDB que descarga make lakehouse y el entorno de Python.
+.env
+target/
+logs/
+.venv/
+__pycache__/
+.duckdb/
+lakehouse/
+lakehouse.nuevo/
+lakehouse.viejo/

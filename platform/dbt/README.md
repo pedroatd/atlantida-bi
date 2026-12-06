@@ -43,6 +43,9 @@ Desde `platform/`:
 | `make historico` | **Destructiva** y del profesor (necesita el simulador del PMS; la edición del alumnado no la trae), ver su sección. |
 
 
+`make semantica` consulta la capa semántica (ver más abajo).
+
+
 Con uv, fuera de Docker, desde la raíz: `uv run atlantida-dbt dbt build` (con las variables `DWH_*` de
 `platform/.env`). Tras cambiar `platform/definicion/atlantida.yml`, ejecuta
 `uv run atlantida-dbt generar` para regenerar los ficheros derivados.
@@ -249,6 +252,46 @@ where kpi = 'revpar' and ambito = 'TFN' and periodo_id = '2025-08';
 cocientes, y el promedio de cocientes diarios no es el cociente del periodo (pesa igual un día
 con pocas habitaciones disponibles que otro con muchas). `kpi_periodo` ya lo calcula como suma
 entre suma.
+
+## Capa semántica
+
+La capa semántica (MetricFlow, la herramienta de dbt que la implementa; véase el capítulo de capa
+semántica) responde a «dame esta métrica agrupada por esto» sin que escribas el
+SQL. Consúltala desde `platform/`:
+
+```bash
+make semantica                                        # revpar, adr y ocupación por año
+make semantica METRICAS=revpar,adr POR=mes
+make semantica METRICAS=ocupacion POR=dia
+make semantica METRICAS=revpar POR=mes HOTEL=1 DESDE=2025-08-01 HASTA=2025-08-31   # un mes, por hotel
+make semantica METRICAS=revpar,adr POR=mes EXPLICAR=1   # el SQL que genera MetricFlow, sin ejecutarlo
+```
+
+`HOTEL=1` desglosa por hotel (una fila por código de hotel); sin él, la cifra es la de toda la
+cadena. `DESDE` y `HASTA` (`AAAA-MM-DD`) acotan el intervalo; la primera línea de la salida indica
+el intervalo y si es la cadena o cada hotel. `EXPLICAR=1` muestra el SQL que MetricFlow genera
+para la petición (`mf query --explain`) en lugar de ejecutarla.
+
+o con uv: `uv run atlantida-dbt semantica --metricas revpar --por mes --por-hotel`.
+
+**Meses sin cerrar.** La capa semántica suma los costes que haya: en un mes cuyo cierre contable
+aún no se ha registrado los costes cuentan como 0 y el GOPPAR sale inflado. Para seguir el GOPPAR
+mes a mes usa `marts_kpi.kpi_periodo`, que marca con `completo = false` los periodos sin cerrar
+y deja el coste sin valor.
+
+**Qué métricas no están, y por qué.** Tres KPI con madurez (`cac_reserva_neta`,
+`cuota_directa_captacion` y `estancia_media`) solo existen en `marts_kpi`: su corte depende del
+periodo y no encaja en una métrica genérica. Sus bases operativas se publican con el sufijo
+`_actual`: son el estado actual, **no** el valor maduro. Tampoco están `pickup` (es un corte
+puntual) ni los días en rojo del semáforo de aspectos.
+
+## Data Vault
+
+(Véase el capítulo de Data Vault.) Además del modelo en estrella, `vault` contiene el modelo de reservas en **Data Vault**: *hubs*
+(entidades por su clave de negocio: hotel, huésped, reserva, canal), *links* (relaciones) y
+*satélites* (atributos con su historia). La estrella está pensada para consultar y analizar; el
+Vault, para integrar fuentes cambiantes y conservar la trazabilidad de todo lo cargado. Los dos se
+construyen del mismo staging y una prueba comprueba que cuadran.
 
 ## Calidad
 

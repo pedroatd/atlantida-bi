@@ -1,0 +1,45 @@
+# Plantilla de la capa semántica de tu proyecto (laboratorio L7). Cópiala a models/semantic/ del
+# kit del L4. Está comentada para que dbt parse la lea sin tocar: quita los «# » de cada bloque que
+# uses, cambia cada COMPLETA y añade un bloque por cada hecho de tu modelo.yml del L4.
+#
+# make comprobar pide:
+#   - un modelo semántico por cada hecho de modelo.yml, con agg_time_dimension (en defaults) y
+#     entidades primaria (el grano del hecho) y foránea (cada clave hacia una dimensión);
+#   - cada métrica de semantica.metricas de l7.yml declarada aquí, en metrics; la de un KPI que
+#     es un cociente, con type: ratio (numerador y denominador, dos métricas) o derived. Una
+#     media (agg: average) da AVISO: sobre una columna que ya es un cociente por fila está mal
+#     (la media de los cocientes no es el cociente de las sumas); sobre una columna aditiva (un
+#     importe por fila), es correcta.
+#
+# Para que MetricFlow una dos modelos semánticos, la entidad foránea de uno se llama igual que la
+# primaria del otro: el name de la entidad, no su expr, es lo que los une.
+#
+# Ejemplo de Huerta Común (no tu proyecto): el hecho fct_riego (un riego por fila) tiene el modelo
+# semántico riegos, con la entidad primaria riego (riego_id) y la foránea parcela (parcela_sk), la
+# dimensión de tiempo regado_en y las medidas riegos (agg: sum, expr: "1") y litros (agg: sum,
+# expr: litros). Su KPI «litros por riego» es la métrica litros_por_riego, de type: ratio, con
+# numerator: litros y denominator: riegos.
+version: 2
+# semantic_models:
+#   - name: COMPLETA                        # un nombre en plural: lo que cuenta el hecho
+#     description: "COMPLETA: el grano del hecho"
+#     model: ref('COMPLETA')                # el hecho de modelo.yml (fct_…)
+#     defaults: {agg_time_dimension: COMPLETA}   # su dimensión de tiempo
+#     entities:
+#       - {name: COMPLETA, type: primary, expr: COMPLETA}   # el grano
+#       - {name: COMPLETA, type: foreign, expr: COMPLETA}   # una por clave hacia una dimensión
+#     dimensions:
+#       - {name: COMPLETA, type: time, type_params: {time_granularity: day}}
+#     measures:
+#       - {name: COMPLETA, agg: sum, expr: "1"}             # contar filas
+#       - {name: COMPLETA, agg: sum, expr: COMPLETA}        # sumar una columna
+#
+# metrics:
+#   - name: COMPLETA                        # simple: una medida
+#     label: "COMPLETA"
+#     type: simple
+#     type_params: {measure: COMPLETA}
+#   - name: COMPLETA                        # ratio: el cociente de dos métricas
+#     label: "COMPLETA"
+#     type: ratio
+#     type_params: {numerator: COMPLETA, denominator: COMPLETA}

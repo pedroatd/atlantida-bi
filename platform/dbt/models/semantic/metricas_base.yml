@@ -1,0 +1,57 @@
+version: 2
+# Métricas base de atlantida.yml (mismo identificador). Las del compset son razones ponderadas.
+# Las aditivas y los recuentos de distintos valen 0 sin hechos (fill_nulls_with: 0), como en
+# marts_kpi: sin ello, un hotel-día sin cargos de folio o sin costes daría TRevPAR o GOPPAR nulos.
+# Lo publicado por el compset queda nulo sin informe (sin dato no es 0). No se usa
+# join_to_timespine: MetricFlow solo densifica la fecha, no la rejilla hotel × fecha, y al agrupar
+# por hotel crearía filas sin hotel.
+metrics:
+  - {name: habitaciones_disponibles, label: Habitaciones disponibles, type: simple, type_params: {measure: {name: habitaciones_disponibles, fill_nulls_with: 0}}}
+  - {name: habitaciones_disponibles_str, label: Habitaciones disponibles (base STR), type: simple, type_params: {measure: {name: habitaciones_disponibles_str, fill_nulls_with: 0}}}
+  - {name: noches_vendidas, label: Noches vendidas, type: simple, type_params: {measure: {name: noches_vendidas, fill_nulls_with: 0}}}
+  - {name: noches_vendidas_directo, label: Noches vendidas por canal directo, type: simple, type_params: {measure: {name: noches_vendidas_directo, fill_nulls_with: 0}}}
+  - {name: ingreso_habitaciones, label: Ingreso de habitaciones, type: simple, type_params: {measure: {name: ingreso_habitaciones, fill_nulls_with: 0}}}
+  - {name: ingreso_otros, label: Otros ingresos, type: simple, type_params: {measure: {name: ingreso_otros, fill_nulls_with: 0}}}
+  - {name: comisiones, label: Comisiones de intermediación, type: simple, type_params: {measure: {name: comisiones, fill_nulls_with: 0}}}
+  - {name: coste_total, label: Costes imputados (auxiliar), type: simple, type_params: {measure: {name: coste_total, fill_nulls_with: 0}}}
+  - {name: coste_marketing_atribuido, label: Coste de marketing atribuido, type: simple, type_params: {measure: {name: coste_marketing_atribuido, fill_nulls_with: 0}}}
+  - name: costes_operativos  # en los KPI se despliega en coste_total + comisiones (generar.py)
+    label: Costes operativos
+    description: Costes imputados más comisiones de intermediación (USALI).
+    type: derived
+    type_params:
+      expr: coste_total + comisiones
+      metrics: [{name: coste_total}, {name: comisiones}]
+  - {name: reservas_creadas, label: Reservas creadas, type: simple, type_params: {measure: {name: reservas_creadas, fill_nulls_with: 0}}}
+  - {name: reservas_netas_actual, label: Reservas netas con el estado actual (no es la métrica base madura), type: simple, type_params: {measure: {name: reservas_netas_actual, fill_nulls_with: 0}}}
+  - {name: lead_time, label: Antelación acumulada, type: simple, type_params: {measure: {name: lead_time, fill_nulls_with: 0}}}
+  - {name: noches_por_reserva_actual, label: Noches reservadas con el estado actual, type: simple, type_params: {measure: {name: noches_por_reserva_actual, fill_nulls_with: 0}}}
+  - {name: noches_reservadas_directo_actual, label: Noches reservadas por canal directo con el estado actual, type: simple, type_params: {measure: {name: noches_reservadas_directo_actual, fill_nulls_with: 0}}}
+  - {name: reservas_llegada, label: Reservas con llegada en el periodo, type: simple, type_params: {measure: {name: reservas_llegada, fill_nulls_with: 0}}}
+  - {name: reservas_canceladas_llegada, label: Reservas canceladas con llegada en el periodo, type: simple, type_params: {measure: {name: reservas_canceladas_llegada, fill_nulls_with: 0}}}
+  - {name: reservas_llegada_ota, label: Reservas OTA con llegada en el periodo, type: simple, type_params: {measure: {name: reservas_llegada_ota, fill_nulls_with: 0}}}
+  - {name: reservas_canceladas_llegada_ota, label: Reservas OTA canceladas con llegada en el periodo, type: simple, type_params: {measure: {name: reservas_canceladas_llegada_ota, fill_nulls_with: 0}}}
+  - {name: ingreso_reservado, label: Ingreso reservado, type: simple, type_params: {measure: {name: ingreso_reservado, fill_nulls_with: 0}}}
+  - {name: ingreso_cancelado, label: Ingreso cancelado, type: simple, type_params: {measure: {name: ingreso_cancelado, fill_nulls_with: 0}}}
+  - {name: penalizaciones_retenidas, label: Penalizaciones retenidas, type: simple, type_params: {measure: {name: penalizaciones_retenidas, fill_nulls_with: 0}}}
+  - {name: ingreso_reventa, label: Ingreso de reventa, type: simple, type_params: {measure: {name: ingreso_reventa, fill_nulls_with: 0}}}
+  - {name: promotores, label: Promotores, type: simple, type_params: {measure: {name: promotores, fill_nulls_with: 0}}}
+  - {name: detractores, label: Detractores, type: simple, type_params: {measure: {name: detractores, fill_nulls_with: 0}}}
+  - {name: respuestas_recomendacion, label: Respuestas de recomendación, type: simple, type_params: {measure: {name: respuestas_recomendacion, fill_nulls_with: 0}}}
+  - {name: huespedes_con_estancia, label: Huéspedes con estancia, type: simple, type_params: {measure: {name: huespedes_con_estancia, fill_nulls_with: 0}}}
+  - {name: huespedes_repetidores, label: Huéspedes repetidores, type: simple, type_params: {measure: {name: huespedes_repetidores, fill_nulls_with: 0}}}
+  - {name: ocupacion_compset_ponderada, label: Ocupación del compset × inventario (auxiliar), type: simple, type_params: {measure: ocupacion_compset_ponderada}}
+  - {name: revpar_compset_ponderado, label: RevPAR del compset × inventario (auxiliar), type: simple, type_params: {measure: revpar_compset_ponderado}}
+  - {name: peso_compset, label: Inventario con dato del compset (auxiliar), type: simple, type_params: {measure: peso_compset}}
+  - name: ocupacion_compset
+    label: Ocupación del compset
+    type: ratio
+    type_params: {numerator: ocupacion_compset_ponderada, denominator: peso_compset}
+  - name: adr_compset
+    label: ADR del compset
+    type: ratio
+    type_params: {numerator: revpar_compset_ponderado, denominator: ocupacion_compset_ponderada}
+  - name: revpar_compset
+    label: RevPAR del compset
+    type: ratio
+    type_params: {numerator: revpar_compset_ponderado, denominator: peso_compset}

@@ -8,6 +8,8 @@ COMPOSE = docker compose --profile $(PROFILE)
 TODOS = $(COMPOSE) --profile lite --profile ai --profile full --profile sim --profile vivo --profile servidor --profile elt --profile roles --profile informes
 ELT_RUN = $(TODOS) run --rm -T
 ARGS ?= build
+METRICAS ?= revpar,adr,ocupacion
+POR ?= anio
 # make smoke de la edición del alumnado prueba también la API del profesor (scripts/smoke_alumno.sh);
 # la edición completa prueba su simulador local (smoke_h03.sh) y no la usa.
 SMOKE_API_PROFESOR := ./scripts/smoke_alumno.sh
@@ -134,6 +136,23 @@ l6-comprobar: export L6_PIEZA = $(PIEZA)
 l6-comprobar: comprobar-env ## L6: prueba las piezas del gobierno (PIEZA=esquema|privacidad|versiones|origen: solo una) y dice OK, sin completar o FALLA
 	$(ELT_RUN) --no-deps -e PYTHONPATH=/orq/src -e PYTHONDONTWRITEBYTECODE=1 -e L6_PIEZA $(L6_MONTAJE) elt python /laboratorio/l06/comprobar.py
 
+# Laboratorio L7: el comprobador de la parte guiada (../laboratorio/l07/comprobar.py). PIEZA=lakehouse
+# prueba el exportador sobre el código del clon, montado como en el L5, sin reconstruir la imagen ni
+# arrancar las bases. metrica y vault (y todas, sin PIEZA) necesitan dbt y el almacén: reconstruyen
+# la imagen si el árbol cambió y montan de solo lectura el proyecto dbt y la definición del clon, que
+# el comprobador copia a un temporal y usa en vez de los de la imagen (si la imagen no se pudo
+# reconstruir, lo avisa comparando el contenido montado con el de la imagen). La pieza viaja como
+# variable.
+L7_DBT = models macros pruebas seeds snapshots dbt_project.yml
+L7_MONTAJE = $(L5_MONTAJE) $(foreach d,$(L7_DBT),-v $(abspath dbt/$(d)):/clon/dbt/$(d):ro) -v $(abspath definicion):/clon/definicion:ro
+l7-comprobar: export L7_PIEZA = $(PIEZA)
+l7-comprobar: comprobar-env $(if $(filter lakehouse,$(PIEZA)),,imagen) ## L7: comprueba las piezas (PIEZA=lakehouse|metrica|vault: solo una) y dice OK, sin completar o FALLA
+ifeq ($(PIEZA),lakehouse)
+	$(ELT_RUN) --no-deps -e PYTHONPATH=/orq/src -e PYTHONDONTWRITEBYTECODE=1 -e L7_PIEZA $(L5_MONTAJE) elt python /laboratorio/l07/comprobar.py
+else
+	$(ELT_RUN) -e DBT_TARGET=prod -e PYTHONPATH=/orq/src -e PYTHONDONTWRITEBYTECODE=1 -e L7_PIEZA $(L7_MONTAJE) elt python /laboratorio/l07/comprobar.py
+endif
+
 ENTORNO ?= prod
 # make pipeline: carga y almacén; con la capa de IA, también las reseñas (la última definición manda).
 PIPELINE = atlantida-dbt pipeline
@@ -148,6 +167,8 @@ pipeline: comprobar-env imagen roles-pms ## Carga incremental y almacén, y rese
 
 
 
+semantica: comprobar-env imagen ## Capa semántica (METRICAS=revpar,adr POR=anio|mes|dia HOTEL=1 por hotel DESDE=AAAA-MM-DD HASTA=AAAA-MM-DD EXPLICAR=1 muestra el SQL)
+	$(ELT_RUN) -e DBT_TARGET=prod elt atlantida-dbt semantica --metricas $(METRICAS) --por $(POR)$(if $(HOTEL), --por-hotel,)$(if $(DESDE), --desde $(DESDE),)$(if $(HASTA), --hasta $(HASTA),)$(if $(EXPLICAR), --explicar,)
 
 fuentes: ## Actualiza las instantáneas de fuentes externas (requiere Internet; AEMET_API_KEY opcional)
 	@set -a; [ -f .env ] && . ./.env; set +a; cd .. && uv run atlantida-fuentes actualizar $(if $(FUENTE),--fuente $(FUENTE),)
@@ -214,6 +235,11 @@ orquestar-parar: comprobar-env ## Detiene en Dagster el sensor del reloj simulad
 gobierno: comprobar-env imagen ## Publica en meta el diccionario de datos, los propietarios y las versiones de KPI
 	$(ELT_RUN) elt atlantida-orq gobierno
 
+lakehouse: comprobar-env imagen ## Exporta los marts a Parquet y DuckDB y los copia a platform/lakehouse/actual
+	$(ELT_RUN) elt atlantida-orq exportar
+	@mkdir -p lakehouse
+	$(ELT_RUN) --user "$$(id -u):$$(id -g)" -v "$(CURDIR)/lakehouse:/salida" elt atlantida-orq copiar-lakehouse --origen /datos/lakehouse/actual --destino /salida
+	@echo "Lakehouse en platform/lakehouse/actual (atlantida.duckdb y parquet/)."
 
 OM_INGESTA ?= docker.getcollate.io/openmetadata/ingestion:2.0.4
 
@@ -246,13 +272,16 @@ openmetadata-quitar: ## Perfil full: detiene OpenMetadata (conserva sus datos)
 .PHONY: help comprobar-env imagen up migrar down reset ps psql-pms psql-dwh smoke roles-pms el
 .PHONY: fuentes
 .PHONY: dbt pipeline docs
+.PHONY: semantica
 .PHONY: el-estado l3-cargador l3-comprobar
 .PHONY: l4-comprobar
 .PHONY: l5-comprobar l5-nodo
 .PHONY: l6-comprobar
+.PHONY: l7-comprobar
 .PHONY: airbyte-instalar airbyte-configurar airbyte-sincronizar airbyte-quitar-ranura airbyte-proyecto
 .PHONY: orquestar orquestar-ui orquestar-activar orquestar-parar
 .PHONY: gobierno
+.PHONY: lakehouse
 .PHONY: openmetadata-instalar openmetadata-ingestar openmetadata-quitar
 
 # Órdenes de capas que esta copia no tiene (la edición del alumnado llega por etapas): de quién es

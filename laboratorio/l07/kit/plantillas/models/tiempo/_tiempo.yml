@@ -1,0 +1,16 @@
+# La time spine de tu capa semántica (laboratorio L7): cópiala a models/tiempo/ del kit del L4
+# junto a metricflow_time_spine.sql. time_spine dice a MetricFlow qué columna tiene un día por
+# fila (standard_granularity_column), y granularity, su grano.
+#
+# Ejemplo de Huerta Común (no tu proyecto): su calendario se llama metricflow_time_spine y su
+# columna, date_day, como aquí; su descripción dice hasta qué año llega.
+version: 2
+models:
+  - name: metricflow_time_spine
+    description: "COMPLETA: qué días cubre (desde y hasta)"
+    time_spine:
+      standard_granularity_column: date_day
+    columns:
+      - name: date_day
+        granularity: day
+        data_tests: [unique, not_null]

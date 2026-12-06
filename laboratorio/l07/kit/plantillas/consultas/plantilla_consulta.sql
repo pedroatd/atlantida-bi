@@ -1,0 +1,16 @@
+-- Plantilla de una consulta que make comparar ejecuta en PostgreSQL y en tu lakehouse
+-- (lakehouse/proyecto.duckdb), con el mismo texto, para ver que los dos motores dan lo mismo.
+-- Cópiala a consultas/ de este kit con un nombre que diga qué responde (hacen falta al menos dos)
+-- y cambia el COMPLETA por tu consulta.
+--
+-- Escribe SQL que entiendan los dos motores: las tablas con su esquema (marts.fct_…), funciones
+-- comunes (count, sum, avg, date_trunc, coalesce) y sin el «::» de PostgreSQL (usa cast(… as …)).
+-- Pon nombre a cada columna calculada con «as» (count(*) as envios): sin él, cada motor la llama
+-- a su manera (count frente a count_star()) y make comparar dice «columnas distintas». Las
+-- columnas que make lakehouse guarda como texto (jsonb, interval, listas) léelas también como
+-- texto, con cast(col as text), para que los dos motores comparen lo mismo.
+-- No hace falta order by: make comparar ordena las filas antes de compararlas.
+--
+-- Ejemplo de Huerta Común (no tu proyecto): litros_por_parcela_y_mes.sql suma los litros de
+-- marts.fct_riego por parcela y por date_trunc('month', regado_en).
+select 'COMPLETA: tu consulta' as completa

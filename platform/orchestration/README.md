@@ -18,6 +18,7 @@ Vocabulario mínimo:
 - **Sensor**: lanza un job cuando observa algo; aquí, cuando el reloj del simulador pasa por una hora de disponibilidad.
 - **Linaje** (*lineage*): el mapa de qué dato sale de cuál, desde el PMS hasta las tablas finales.
 - **Mart**: tabla del almacén ya preparada para que un área (revenue, marketing…) o un KPI la consulte directamente.
+- **Lakehouse**: aquí, una copia de los marts en ficheros que se leen sin servidor. **Parquet** es un formato de fichero por columnas, compacto y rápido de leer; **DuckDB** es una base de datos que funciona como un fichero y consulta Parquet con SQL (capítulo 12 del libro, sobre el *lakehouse*; Parquet y la ejecución columnar, en el capítulo 5).
 - **Data contract** (contrato de datos): un acuerdo escrito y comprobable sobre cómo deben ser unos datos (frescura, volumen…); capítulo 15.
 - **Compset**: el conjunto de hoteles competidores con el que se compara un hotel (glosario del [README raíz](../../README.md)).
 - **Launchpad**: la pantalla de la interfaz donde, antes de lanzar un job, puedes editar su configuración.
@@ -50,7 +51,9 @@ Recorrido:
   - `meta`: la carga registrada en `meta.carga`;
   - `ml`, si aparece: las tablas de `ml` que lee el almacén y que ningún asset de tu copia de la plataforma escribe
     (las escribe una capa que aún no tienes); se ven como assets externos, sin materializar.
+  - `vault`: el Data Vault del proyecto dbt.
   - `gobierno`: el diccionario, los propietarios y las versiones de los KPI en `meta` (ver «Gobierno»).
+  - `lakehouse`: la copia de los marts en Parquet y DuckDB (ver «Lakehouse»).
 - **Lineage**: el linaje completo, desde el PMS. Pulsa un asset para ver de quién depende y quién depende de él.
 - **Runs**: cada corrida, con su registro paso a paso y su duración.
 - **Automation**: planificaciones y sensor, con su estado.
@@ -267,6 +270,31 @@ quítalo del modelo. Los *marts* de la referencia no guardan seudónimos y no lo
 Los tres checks se evalúan en la corrida diaria (`make orquestar`) o con «Execute all» en la pestaña *Checks* del
 asset («Execute», en un check suelto). Si una de las dos piezas está sin completar, su check queda en aviso «sin completar: completa …».
 
+## Lakehouse
+
+Como en el apartado anterior, primero hay que construir el almacén (`make pipeline` o `make orquestar`).
+
+`make lakehouse` exporta los marts a ficheros Parquet y a una base DuckDB, y los copia a
+`platform/lakehouse/actual/`: `atlantida.duckdb` y la carpeta `parquet/`. Son una copia de solo lectura para explorar sin
+conectarte al servidor. Con Python (`uv run python`):
+
+```python
+import duckdb
+
+con = duckdb.connect("platform/lakehouse/actual/atlantida.duckdb", read_only=True)
+print(
+    con.sql("""
+    -- RevPAR del año por hotel: cociente de sumas, nunca la media de los RevPAR diarios
+    select hotel_id, sum(ingreso_habitaciones) / sum(habitaciones_disponibles) as revpar
+    from marts_core.agg_noches_hotel_mes
+    where extract(year from mes) = 2025
+    group by hotel_id order by revpar desc
+""").df()
+)
+```
+
+Ejercicio: cuenta filas y columnas de una tabla en el lakehouse y en el DWH (`make psql-dwh`) y compara. ¿Coinciden?
+¿Qué ventaja tiene cada formato?
 
 ## Seguridad
 
@@ -295,6 +323,7 @@ con los datos completos. Se acorta con `RS_TARIFAS_DESDE`, que explica el [READM
 
 Una corrida de Dagster tarda algo más que `make pipeline` porque además pasa las comprobaciones de calidad.
 También publica el gobierno del dato.
+Y exporta el *lakehouse*.
 Con el reloj simulado avanzando y el sensor activo, las corridas pueden ir casi seguidas: como mucho una en marcha
 y otra en cola.
 

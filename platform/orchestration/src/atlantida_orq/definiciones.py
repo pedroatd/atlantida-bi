@@ -48,6 +48,9 @@ from .checks_gobierno import CHECKS_GOBIERNO  # noqa: E402
 
 ASSETS.append(gobierno)
 CHECKS += CHECKS_GOBIERNO
+from .assets_lakehouse import lakehouse  # noqa: E402
+
+ASSETS.append(lakehouse)
 
 
 def _sin_productor(assets: list) -> list[dg.AssetSpec]:

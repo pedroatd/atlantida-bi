@@ -1,0 +1,169 @@
+# Generado por `atlantida-dbt generar` a partir de platform/definicion/atlantida.yml: no editar a mano.
+version: 2
+metrics:
+- name: ocupacion
+  label: Ocupación
+  description: Proporción de las habitaciones disponibles que se han vendido.
+  type: derived
+  type_params:
+    expr: (1.0 * noches_vendidas / nullif(habitaciones_disponibles, 0))
+    metrics:
+    - name: noches_vendidas
+    - name: habitaciones_disponibles
+- name: adr
+  label: ADR (tarifa media diaria)
+  description: Ingreso medio por cada noche de habitación vendida.
+  type: derived
+  type_params:
+    expr: (1.0 * ingreso_habitaciones / nullif(noches_vendidas, 0))
+    metrics:
+    - name: ingreso_habitaciones
+    - name: noches_vendidas
+- name: revpar
+  label: RevPAR
+  description: Ingreso de habitaciones por habitación disponible; combina ocupación y precio (RevPAR =
+    ocupación × ADR).
+  type: derived
+  type_params:
+    expr: (1.0 * ingreso_habitaciones / nullif(habitaciones_disponibles, 0))
+    metrics:
+    - name: ingreso_habitaciones
+    - name: habitaciones_disponibles
+- name: trevpar
+  label: TRevPAR
+  description: Ingreso total (habitaciones más restauración, spa y extras) por habitación disponible.
+  type: derived
+  type_params:
+    expr: (1.0 * (ingreso_habitaciones + ingreso_otros) / nullif(habitaciones_disponibles, 0))
+    metrics:
+    - name: ingreso_habitaciones
+    - name: ingreso_otros
+    - name: habitaciones_disponibles
+- name: goppar
+  label: GOPPAR
+  description: Beneficio operativo bruto (ingreso total menos costes operativos) por habitación disponible;
+    versión simplificada.
+  type: derived
+  type_params:
+    expr: (1.0 * ((ingreso_habitaciones + ingreso_otros) - (coste_total + comisiones)) / nullif(habitaciones_disponibles,
+      0))
+    metrics:
+    - name: ingreso_habitaciones
+    - name: ingreso_otros
+    - name: coste_total
+    - name: comisiones
+    - name: habitaciones_disponibles
+- name: cuota_directa
+  label: Cuota de venta directa
+  description: Proporción de las noches vendidas (por fecha de estancia) que entran por el canal directo
+    (web y teléfono propios), sin intermediarios.
+  type: derived
+  type_params:
+    expr: (1.0 * noches_vendidas_directo / nullif(noches_vendidas, 0))
+    metrics:
+    - name: noches_vendidas_directo
+    - name: noches_vendidas
+- name: tasa_cancelacion
+  label: Tasa de cancelación
+  description: Proporción de las reservas con llegada en el periodo que se cancelaron (cohorte de llegada).
+    Al cierre del periodo todas esas reservas están resueltas, así que la tasa de un mes cerrado es madura
+    y comparable con la de cualquier otro; contada por fecha de creación, los meses recientes estarían
+    inmaduros (aún les faltarían cancelaciones).
+  type: derived
+  type_params:
+    expr: (1.0 * reservas_canceladas_llegada / nullif(reservas_llegada, 0))
+    metrics:
+    - name: reservas_canceladas_llegada
+    - name: reservas_llegada
+- name: tasa_cancelacion_ota
+  label: Tasa de cancelación OTA
+  description: Tasa de cancelación por cohorte de llegada restringida a las reservas que entran por agencias
+    de viajes en línea (OTA); como la general, es madura al cierre del periodo.
+  type: derived
+  type_params:
+    expr: (1.0 * reservas_canceladas_llegada_ota / nullif(reservas_llegada_ota, 0))
+    metrics:
+    - name: reservas_canceladas_llegada_ota
+    - name: reservas_llegada_ota
+- name: ingreso_perdido_neto
+  label: Ingreso perdido neto por cancelación
+  description: Proporción del ingreso de habitaciones reservado para las llegadas del periodo que se pierde
+    por cancelaciones, después de descontar lo que el hotel retiene y lo que recupera revendiendo las
+    noches liberadas. Se cuenta por cohorte de llegada y en proporción, para que no crezca solo porque
+    se vende más.
+  type: derived
+  type_params:
+    expr: (1.0 * ((ingreso_cancelado - penalizaciones_retenidas) - ingreso_reventa) / nullif(ingreso_reservado,
+      0))
+    metrics:
+    - name: ingreso_cancelado
+    - name: penalizaciones_retenidas
+    - name: ingreso_reventa
+    - name: ingreso_reservado
+- name: nps
+  label: NPS (Net Promoter Score)
+  description: Porcentaje de promotores (recomendación 9–10) menos porcentaje de detractores (0–6) en
+    las reseñas; va de −100 a 100.
+  type: derived
+  type_params:
+    expr: (1.0 * (100 * (promotores - detractores)) / nullif(respuestas_recomendacion, 0))
+    metrics:
+    - name: promotores
+    - name: detractores
+    - name: respuestas_recomendacion
+- name: tasa_repeticion
+  label: Tasa de repetición
+  description: Huéspedes con otra estancia en los 24 meses anteriores entre los huéspedes con estancia
+    en el periodo, contados sobre el golden record (el huésped único tras deduplicar fichas entre canales).
+  type: derived
+  type_params:
+    expr: (1.0 * huespedes_repetidores / nullif(huespedes_con_estancia, 0))
+    metrics:
+    - name: huespedes_repetidores
+    - name: huespedes_con_estancia
+- name: lead_time_medio
+  label: Antelación media (lead time)
+  description: Días que median de media entre la creación de la reserva y la llegada. Es un indicador
+    de diagnóstico, sin sentido de mejora fijo, porque más antelación da más visibilidad de la demanda,
+    pero una ventana de reserva larga se asocia a más riesgo de cancelación.
+  type: derived
+  type_params:
+    expr: (1.0 * lead_time / nullif(reservas_creadas, 0))
+    metrics:
+    - name: lead_time
+    - name: reservas_creadas
+- name: mpi
+  label: MPI (índice de penetración de mercado)
+  description: Ocupación propia frente a la del conjunto competitivo; 100 significa paridad. La ocupación
+    propia se calcula sobre todo el inventario (base STR), como la del compset.
+  type: derived
+  type_params:
+    expr: (1.0 * (100 * (1.0 * noches_vendidas / nullif(habitaciones_disponibles_str, 0))) / nullif(ocupacion_compset,
+      0))
+    metrics:
+    - name: noches_vendidas
+    - name: habitaciones_disponibles_str
+    - name: ocupacion_compset
+- name: ari
+  label: ARI (índice de tarifa media)
+  description: ADR propio frente al del conjunto competitivo; 100 significa paridad.
+  type: derived
+  type_params:
+    expr: (1.0 * (100 * (1.0 * ingreso_habitaciones / nullif(noches_vendidas, 0))) / nullif(adr_compset,
+      0))
+    metrics:
+    - name: ingreso_habitaciones
+    - name: noches_vendidas
+    - name: adr_compset
+- name: rgi
+  label: RGI (índice de generación de ingresos)
+  description: RevPAR propio frente al del conjunto competitivo; 100 significa paridad (RGI = MPI × ARI
+    / 100). El RevPAR propio se calcula sobre todo el inventario (base STR), como el del compset.
+  type: derived
+  type_params:
+    expr: (1.0 * (100 * (1.0 * ingreso_habitaciones / nullif(habitaciones_disponibles_str, 0))) / nullif(revpar_compset,
+      0))
+    metrics:
+    - name: ingreso_habitaciones
+    - name: habitaciones_disponibles_str
+    - name: revpar_compset

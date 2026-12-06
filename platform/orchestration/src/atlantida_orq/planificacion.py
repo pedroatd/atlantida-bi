@@ -45,6 +45,8 @@ SIGUE = "Sigue el reloj del PMS del que cargas (con ORIGEN_PMS=api, el de la API
 SIN_RELOJ = "El PMS del que cargas aún no publica su reloj: no hay reloj que seguir."
 HACE_DIARIO += ["gobierno"]
 HACE_MENSUAL += ["gobierno"]
+HACE_DIARIO += ["lakehouse"]
+HACE_MENSUAL += ["exportación al lakehouse"]
 
 
 def _enumera(partes: Sequence[str]) -> str:

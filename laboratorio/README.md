@@ -32,5 +32,11 @@ ningún kit: la construyes tú.
   `prod`.
 
 
+- [`l07/kit/`](l07/kit/README.md), **L7 · Capa semántica, lakehouse y Data Vault**: en tu
+  proyecto dbt del L4, la *time spine*, los modelos semánticos y las métricas de tus KPI
+  (MetricFlow), tus *marts* exportados a Parquet y DuckDB con consultas que dan lo mismo en los
+  dos motores, y un *hub* y un satélite de Data Vault incrementales.
+
+
 El libro enlaza cada kit como descarga (`lNN-kit.zip`, con el número del laboratorio); también
 puedes copiar la carpeta.
