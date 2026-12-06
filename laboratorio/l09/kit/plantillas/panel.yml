@@ -1,0 +1,74 @@
+# El panel de un actor de tu proyecto (laboratorio L9). Cópialo a panel.yml, junto a l9.yml, y
+# cambia cada «COMPLETA»: make panel lo comprueba con las reglas de diseño y ejecuta cada
+# consulta en solo lectura (60 s como mucho cada una).
+#
+# Las reglas (las de un panel como código):
+#   - un actor (quién lo mira), su nivel (estrategico, tactico u operativo), su frecuencia (cada
+#     cuánto lo mira), un título y una descripción que dice a quién sirve y qué decide con él;
+#   - cuatro tipos de gráfico: numero, linea, barras y tabla. No hay tartas ni doble eje;
+#   - cada gráfico con su título, con la unidad entre paréntesis, y su descripción;
+#   - toda línea o barras lleva su vista de tabla: un gráfico tabla con «tabla_de: <su clave>»,
+#     con las mismas columnas (sin sql, usa la del gráfico);
+#   - una línea o unas barras devuelven primero el eje (la fecha o la categoría) y después sus
+#     series: una columna por serie, o una columna «serie» con el nombre de cada una; como mucho
+#     6 series;
+#   - un numero devuelve una fila y una columna;
+#   - la primera fila, con números (las cifras clave van arriba); como mucho 12 gráficos;
+#   - «kpi» (opcional): la métrica de tu capa semántica del L7 que enseña el gráfico; si no está
+#     en models/semantic/ de tu kit del L4, un AVISO.
+# Cada «sql» es UNA consulta de solo lectura (select o with, sin «;» en medio) sobre tus marts.
+#
+# Un ejemplo de otro dominio, «Huerta Común» (una red de huertos urbanos inventada, con parcelas,
+# socios, riegos y cosechas); sus tablas y métricas no existen en tu proyecto:
+#   actor: coordinacion_riego
+#   nivel: tactico
+#   frecuencia: semanal
+#   titulo: Riego de la red
+#   descripcion: Táctico, semanal. Para decidir en qué barrios se abren más turnos de riego.
+#   filas:
+#     - [litros_semana]
+#     - [litros_por_mes, litros_por_mes_tabla]
+#   graficos:
+#     litros_semana:
+#       tipo: numero
+#       titulo: Litros regados la última semana (l)
+#       descripcion: Suma de los litros de los siete días cerrados más recientes.
+#       sql: "select sum(litros) as litros from marts.fct_riego where fecha >= current_date - 7"
+#       kpi: litros_riego
+#     litros_por_mes:
+#       tipo: linea
+#       titulo: Litros regados por mes y barrio (l)
+#       descripcion: Una línea por barrio; los meses sin riego no aparecen.
+#       sql: >-
+#         select date_trunc('month', r.fecha)::date as mes, p.barrio as serie,
+#           sum(r.litros) as litros
+#         from marts.fct_riego r join marts.dim_parcela p using (parcela_sk) group by 1, 2
+#     litros_por_mes_tabla:
+#       tipo: tabla
+#       tabla_de: litros_por_mes
+#       titulo: Litros regados por mes y barrio, en tabla (l)
+#       descripcion: Los mismos datos que la línea, para leer las cifras.
+actor: "COMPLETA: quién mira el panel"
+nivel: "COMPLETA: estrategico, tactico u operativo"
+frecuencia: "COMPLETA: cada cuánto lo mira (diaria, semanal, mensual…)"
+titulo: "COMPLETA: el título del panel"
+descripcion: "COMPLETA: a quién sirve y qué decide con él"
+filas:
+  - [cifra_clave]
+  - [evolucion, evolucion_tabla]
+graficos:
+  cifra_clave:
+    tipo: numero
+    titulo: "COMPLETA: la cifra clave, con su unidad entre paréntesis"
+    descripcion: "COMPLETA: qué cuenta y de qué periodo"
+    sql: "COMPLETA: una consulta que devuelve una fila y una columna"
+  evolucion:
+    tipo: linea
+    titulo: "COMPLETA: lo que enseña la línea, con su unidad entre paréntesis"
+    descripcion: "COMPLETA: qué enseña y cómo leerlo"
+    sql: "COMPLETA: el eje (la fecha) y como mucho 6 series"
+  evolucion_tabla:
+    tipo: tabla
+    tabla_de: evolucion
+    titulo: "COMPLETA: lo mismo que la línea, en tabla"
+    descripcion: "COMPLETA: la misma serie, para leer las cifras"

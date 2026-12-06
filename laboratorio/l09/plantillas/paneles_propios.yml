@@ -1,0 +1,136 @@
+# Tu panel del laboratorio L9: el de la dirección de experiencia del huésped (ejercicio 4 del
+# capítulo 18). Cópialo a platform/viz/superset/paneles_propios.yml, al lado de paneles.yml (que no
+# se toca: así no choca al actualizar de etapa), y cambia cada CAMBIA. construir.py lo une a
+# paneles.yml; aquí solo van actores, datasets, graficos, paneles, informes, etiquetas y valores,
+# con nombres que no estén ya en paneles.yml, y tampoco los títulos de los gráficos (aplicar.py
+# los empareja por su título). Las reglas son las de paneles.yml (léelo antes):
+# título con su unidad entre paréntesis, una descripción en cada gráfico, cada línea o barra con su
+# vista de tabla, sin tartas ni doble eje. Compruébalo con
+#   make -C platform l9-comprobar PIEZA=panel
+# (la parte estática y, si está bien, Superset en vivo con el usuario experiencia, cuya contraseña
+# está en la variable SUPERSET_EXPERIENCIA_PASSWORD de platform/.env).
+#
+# Lo que pide la comprobación: el actor experiencia y un panel suyo cuya descripción empieza por
+# «Táctico, semanal.» (nivel y frecuencia), con al menos:
+# - 1 número (tipo: numero) con la métrica nps, del dataset kpi_base_diaria;
+# - 1 gráfico de la tasa de repetición: el dataset kpi_periodo con un filtro de la columna kpi
+#   igual (op: '==') a tasa_repeticion, o un dataset tuyo sobre exp_repeticion_mensual;
+# - 1 gráfico de los días en rojo: la métrica dias_en_rojo del dataset exp_aspectos_diario, por
+#   aspecto (su columna aspecto_nombre).
+# Para ver cómo se escribe cada uno, busca en paneles.yml un gráfico que ya use nps,
+# tasa_repeticion o dias_en_rojo y copia su forma (no su título). Un texto con «: » dentro (un
+# título, una descripción) va entre comillas.
+#
+# Sin nada escogido de antemano: el desglose por hotel o por aspecto lo da el filtro de hotel del
+# panel (filtro_hotel) o la seguridad por filas; ningún filtro de un gráfico fija un hotel, un
+# aspecto ni una combinación de los dos.
+# Periodo: ninguna fecha escrita a mano. Sin «periodo», el panel abre con el año evaluado
+# (rango_tiempo de paneles.yml); con periodo: {meses: N, segun: <dataset>} en el panel, con los
+# últimos N meses con datos de ese dataset (como los paneles diarios de paneles.yml).
+#
+# Ejemplos de forma de «Huerta Común» (un proyecto inventado: parcelas, socios, riegos y
+# cosechas; sus datasets no existen en Atlántida):
+#   graficos:
+#     cosecha_kilos: {dataset: cosechas_diarias, tipo: numero, titulo: Kilos cosechados (kg), descripcion: Kilos del periodo filtrado., metricas: [kilos]}
+#     socios_alta_linea:
+#       dataset: indicadores_periodo
+#       tipo: linea
+#       titulo: Socios que repiten temporada, mensual (%)
+#       descripcion: Socios que repiten sobre los del año anterior. No sigue el filtro de parcela (toda la huerta).
+#       metricas: [valor]
+#       grano: P1M
+#       filtros: [{columna: indicador, op: '==', valor: socios_que_repiten}]
+#     socios_alta_tabla:
+#       dataset: indicadores_periodo
+#       tipo: tabla
+#       titulo: Socios que repiten temporada, mensual (tabla)
+#       descripcion: Vista de tabla de la línea anterior. No sigue el filtro de parcela (toda la huerta).
+#       columnas: [desde, indicador_nombre, valor_texto]
+#       filtros: [{columna: indicador, op: '==', valor: socios_que_repiten}]
+#     riegos_fallidos_tabla: {dataset: riegos_diarios, tipo: tabla, titulo: Riegos fallidos por sector (tabla), descripcion: Riegos fallidos de cada sector en el periodo., metricas: [riegos_fallidos], por: [sector_nombre]}
+actores: [experiencia]
+
+graficos:
+  exp_nps:
+    dataset: CAMBIA
+    tipo: numero
+    titulo: CAMBIA
+    descripcion: CAMBIA
+    metricas: [CAMBIA]
+  exp_repeticion_linea:
+    dataset: CAMBIA
+    tipo: linea
+    titulo: CAMBIA
+    descripcion: CAMBIA
+    metricas: [CAMBIA]
+    grano: P1M
+    filtros: [CAMBIA]
+  exp_repeticion_tabla:  # la vista de tabla de la línea, con sus mismos filtros
+    dataset: CAMBIA
+    tipo: tabla
+    titulo: CAMBIA
+    descripcion: CAMBIA
+    columnas: [CAMBIA]
+    filtros: [CAMBIA]
+  exp_rojo_tabla:  # una tabla (o unas barras, con su vista de tabla) por aspecto
+    dataset: CAMBIA
+    tipo: tabla
+    titulo: CAMBIA
+    descripcion: CAMBIA
+    metricas: [CAMBIA]
+    por: [CAMBIA]
+
+paneles:
+  experiencia:
+    titulo: CAMBIA
+    slug: experiencia
+    actor: experiencia
+    descripcion: Táctico, semanal. CAMBIA
+    filtro_hotel: CAMBIA  # el dataset que da las opciones del filtro de hotel
+    filas:
+      - [exp_nps]
+      - [exp_repeticion_linea, exp_repeticion_tabla]
+      - [exp_rojo_tabla]
+
+# La alerta (paso 5 del laboratorio): quita el «#» de las líneas de abajo, cambia cada CAMBIA y
+# compruébala con
+#   make -C platform l9-comprobar PIEZA=alerta
+# Una alerta nueva de tipo alerta: de un actor que no sea dir_hotel (Superset la ejecuta como su
+# propietario y sin la seguridad por filas), con un gráfico de los paneles de ese actor; un nombre
+# tuyo (no el de un informe de paneles.yml); un cron de cinco campos (minuto, hora, día del mes,
+# mes y día de la semana: "0 7 * * 1" es cada lunes a las 7:00), entre comillas; una consulta de
+# una sola sentencia que empieza por select (sin comentarios dentro) y devuelve un número; un
+# operador entre comillas (">", "<", ">=", "<=", "==" o "!=") y un umbral; y una descripción que
+# diga que solo avisa.
+# El umbral: el valor de un criterio de O4 con umbral fijo (objetivos de
+# platform/definicion/atlantida.yml; no uno de variación relativa) o un valor justificado por el
+# coste de cada error, nunca uno ajustado a lo que ves en los paneles. Justifícalo en un
+# comentario encima de la entrada (lo puntúa la rúbrica). La comprobación solo dice si saltaría
+# con el último dato, sin enseñar el valor. Después, cuenta en cuántos periodos pasados habría
+# saltado (el paso 5 del capítulo dice cómo): si siempre o nunca, revisa la justificación; si
+# cambia, cambia con ella el número, nunca al revés.
+#
+# Ejemplo de forma de «Huerta Común»:
+#   informes:
+#     # Umbral: la cooperativa revisa la red si falla más de una de cada cuatro tandas de riego.
+#     - nombre: Riegos fallidos de la semana
+#       tipo: alerta
+#       actor: mantenimiento
+#       cron: "0 7 * * 1"
+#       descripcion: Aviso por correo, sin acción, si la última semana falla más de una tanda de cada cuatro.
+#       sql: "select avg(case when fallido then 1.0 else 0 end) from huerta.riegos where semana = (select max(semana) from huerta.riegos)"
+#       operador: ">"
+#       umbral: 0.25
+#       grafico: riegos_fallidos_tabla
+#
+# informes:
+#   # Umbral: CAMBIA (por qué ese valor)
+#   - nombre: CAMBIA
+#     tipo: alerta
+#     actor: experiencia
+#     cron: CAMBIA
+#     descripcion: CAMBIA
+#     sql: CAMBIA
+#     operador: CAMBIA
+#     umbral: CAMBIA
+#     grafico: CAMBIA

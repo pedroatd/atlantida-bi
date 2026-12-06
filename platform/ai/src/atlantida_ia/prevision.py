@@ -16,15 +16,7 @@ el día d si se hizo como tarde en d y no se había cancelado en d; las fechas d
 reserva no cambian, solo su estado), las series terminan en el origen y el inventario es el
 último conocido en el origen. Métricas: error absoluto medio (MAE, en puntos de ocupación) por
 método y tramo de horizonte, MAE relativo a la referencia estacional ingenua (< 1: la bate),
-cobertura del intervalo del 80 % e intervalo del 95 % del MAE remuestreando orígenes.
-
-Pieza «prevision» de la parte guiada del laboratorio L8. Los tres métodos, el backtest y la
-escritura en el almacén están hechos. Te falta una función, marcada con «COMPLETA»: errores, la
-previsión frente a lo observado en los orígenes del backtest (capítulo 17, validar con el tiempo:
-@sec-ia-en-bi-validacion-temporal). Mientras tenga su marca, lanza NotImplementedError: make -C
-platform ia publica la previsión sin métricas del backtest y lo dice en una línea «sin completar:
-…». Las pruebas de esta pieza (test_prevision_* de test_piezas_l08.py) dicen lo que se espera;
-compruébalas con make -C platform l8-comprobar PIEZA=prevision."""
+cobertura del intervalo del 80 % e intervalo del 95 % del MAE remuestreando orígenes."""
 
 from __future__ import annotations
 
@@ -161,26 +153,56 @@ def errores(prevision: pd.DataFrame, real: pd.DataFrame) -> list[Metrica]:
     """MAE por método y tramo (1-7, 8-30, 31-90, total). Si están la referencia, los intervalos
     o el origen: MAE relativo a la referencia sobre las mismas noches, cobertura del intervalo
     del 80 % e intervalo del 95 % del MAE total por remuestreo de orígenes."""
-    # COMPLETA: compara la previsión (hotel_id, fecha, metodo, horizonte_dias, ocupacion y, si
-    # los hay, inferior, superior y origen) con lo observado (real: hotel_id, fecha, ocupacion) y
-    # devuelve una lista de Metrica(metrica, corte, valor, n), por método (cap. 17,
-    # @sec-ia-en-bi-validacion-temporal):
-    # - mae_<metodo>: el error absoluto medio en «total» y en cada tramo de TRAMOS que tenga
-    #   noches (un tramo sin noches no lleva fila);
-    # - mae_relativo_<metodo>: el MAE del método dividido por el de REFERENCIA calculados sobre
-    #   las mismas noches (las que prevén los dos, con el mismo origen si lo hay), en «total» y
-    #   por tramo; sin la referencia, sin relativo;
-    # - cobertura<NIVEL>_<metodo> («total»): la fracción de noches observadas dentro de
-    #   [inferior, superior], si la previsión trae el intervalo;
-    # - con la columna origen, el intervalo del 95 % del MAE y del relativo en «total_ic95_inf»
-    #   y «total_ic95_sup» con _intervalo_por_origen (ya está hecha: remuestrea orígenes enteros)
-    #   y un generador con SEMILLA, para que salga igual cada vez; su n es el número de orígenes.
-    # n es el número de noches comparadas. Los nombres los leen metricas_del_metodo y la ficha
-    # del método oficial. Las pruebas test_prevision_* dicen cada caso.
-    raise NotImplementedError(
-        "completa errores: la previsión frente a lo observado, por método y tramo "
-        "(laboratorio L8, pieza prevision)"
-    )
+    m = prevision.merge(real.rename(columns={"ocupacion": "real"}), on=["hotel_id", "fecha"])
+    m = m.assign(error=(m.ocupacion - m.real).abs())
+    claves = ["hotel_id", "fecha", "horizonte_dias"] + (["origen"] if "origen" in m else [])
+    ref = m[m.metodo == REFERENCIA][claves + ["error"]].rename(columns={"error": "error_ref"})
+    rng = np.random.default_rng(SEMILLA)
+    salida = []
+    for metodo, g in m.groupby("metodo"):
+        salida.append(Metrica(f"mae_{metodo}", "total", float(g.error.mean()), len(g)))
+        for tramo, (a, b) in TRAMOS.items():
+            t = g[g.horizonte_dias.between(a, b)]
+            if len(t):
+                salida.append(Metrica(f"mae_{metodo}", tramo, float(t.error.mean()), len(t)))
+        if "origen" in g:
+            ic = _intervalo_por_origen(g, "error", None, rng)
+            if ic:
+                n = g.origen.nunique()
+                salida += [
+                    Metrica(f"mae_{metodo}", "total_ic95_inf", ic[0], n),
+                    Metrica(f"mae_{metodo}", "total_ic95_sup", ic[1], n),
+                ]
+        if {"inferior", "superior"} <= set(g.columns):
+            dentro = (g.real >= g.inferior - 1e-9) & (g.real <= g.superior + 1e-9)
+            salida.append(
+                Metrica(f"cobertura{NIVEL}_{metodo}", "total", float(dentro.mean()), len(g))
+            )
+        if len(ref):
+            p = g.merge(ref, on=claves)
+            if len(p) and p.error_ref.mean() > 0:
+
+                def relativo(x):
+                    return x.error.mean() / x.error_ref.mean()
+
+                salida.append(
+                    Metrica(f"mae_relativo_{metodo}", "total", float(relativo(p)), len(p))
+                )
+                for tramo, (a, b) in TRAMOS.items():
+                    t = p[p.horizonte_dias.between(a, b)]
+                    if len(t) and t.error_ref.mean() > 0:
+                        salida.append(
+                            Metrica(f"mae_relativo_{metodo}", tramo, float(relativo(t)), len(t))
+                        )
+                if "origen" in p:
+                    ic = _intervalo_por_origen(p, "error", "error_ref", rng)
+                    if ic:
+                        n = p.origen.nunique()
+                        salida += [
+                            Metrica(f"mae_relativo_{metodo}", "total_ic95_inf", ic[0], n),
+                            Metrica(f"mae_relativo_{metodo}", "total_ic95_sup", ic[1], n),
+                        ]
+    return salida
 
 
 # Cartera al cierre del día de origen para las noches del horizonte: reservas hechas como tarde

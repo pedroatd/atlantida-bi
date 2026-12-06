@@ -46,6 +46,7 @@ up: comprobar-env imagen ## Levanta la plataforma (PROFILE=lite|ai|full)
 	@$(MAKE) --no-print-directory roles-pms
 	$(COMPOSE) up -d
 	PROFILE=$(PROFILE) ESPERA_MAX_SEGUNDOS=300 ./scripts/esperar_sanos.sh
+	@$(MAKE) --no-print-directory superset-si-procede
 
 # Por scripts/rol_pms.sh: si Docker pierde la salida de un contenedor tan breve, no espera siempre.
 roles-pms: ## Crea o actualiza los roles de acceso al PMS de esta copia de la plataforma (idempotente; lo hace make up)
@@ -80,6 +81,7 @@ smoke: ## Prueba de humo de los servicios que trae esta copia de la plataforma
 	./scripts/smoke_h04.sh
 	./scripts/smoke_h05.sh
 	./scripts/smoke_h06.sh
+	./scripts/smoke_h07.sh
 
 
 el: comprobar-env imagen roles-pms ## Carga el PMS y las fuentes externas en el DWH (ORIGEN=pms|api; REINICIAR=1 desde cero; SOLO=pms|externas)
@@ -169,6 +171,38 @@ else
 	$(ELT_RUN) -e DBT_TARGET=prod -e PYTHONPATH=/ia/src:/orq/src -e PYTHONDONTWRITEBYTECODE=1 -e L8_PIEZA $(L8_MONTAJE_CODIGO) elt python /laboratorio/l08/comprobar.py
 endif
 
+# Laboratorio L9: el comprobador de la parte guiada (../laboratorio/l09/comprobar.py) en el
+# contenedor elt, con el laboratorio, viz/superset y db/dwh del clon montados de solo lectura (lee
+# paneles_propios.yml con el construir.py del clon y db/dwh/laboratorio/rls_hotel.sql). PIEZA=panel
+# no arranca las bases; si su parte estática está bien, aplica y comprueba Superset en vivo
+# (aplicar_superset.sh --comprobar y --medir como experiencia), con la salida a un temporal y solo
+# su veredicto en pantalla. PIEZA=alerta ejecuta su consulta como bi_reader en solo lectura.
+# PIEZA=rls usa el administrador del almacén, pasado por nombre desde .env (como psql-dwh), dentro
+# de una transacción que se revierte. Sin PIEZA, las tres. La pieza viaja como variable.
+L9_MONTAJE = -v $(abspath ../laboratorio):/laboratorio:ro -v $(abspath viz/superset):/viz:ro -v $(abspath db/dwh):/dwh:ro
+L9_COMPROBAR = -e PYTHONDONTWRITEBYTECODE=1 -e L9_PIEZA $(L9_MONTAJE) elt python /laboratorio/l09/comprobar.py
+L9_VIVO = estado=$$($(COMPOSE) ps --status running --format '{{.Health}}' superset 2>/dev/null); \
+  if [ "$$estado" != healthy ]; then echo "Superset no está en marcha: make -C platform up"; exit 1; fi; \
+  salida=$$(mktemp); trap 'rm -f "$$salida"' EXIT; \
+  if COMPOSE="$(COMPOSE)" ./scripts/aplicar_superset.sh --comprobar >"$$salida" 2>&1; then \
+    COMPOSE="$(COMPOSE)" ./scripts/aplicar_superset.sh --medir --como experiencia --limite 20 >>"$$salida" 2>&1; fi; \
+  $(ELT_RUN) --no-deps -e PYTHONDONTWRITEBYTECODE=1 $(L9_MONTAJE) elt python /laboratorio/l09/comprobar.py --vivo <"$$salida"
+l9-comprobar: export L9_PIEZA = $(PIEZA)
+l9-comprobar: comprobar-env ## L9: comprueba las piezas (PIEZA=panel|rls|alerta: solo una) y dice OK, sin completar o FALLA
+ifeq ($(PIEZA),panel)
+	@$(ELT_RUN) --no-deps $(L9_COMPROBAR) && { $(L9_VIVO); }
+else ifeq ($(PIEZA),alerta)
+	@$(ELT_RUN) $(L9_COMPROBAR)
+else ifeq ($(PIEZA),rls)
+	@set -a; . ./.env; set +a; $(ELT_RUN) -e DWH_USER -e DWH_PASSWORD $(L9_COMPROBAR)
+else ifneq ($(PIEZA),)
+	@$(ELT_RUN) --no-deps $(L9_COMPROBAR)
+else
+	@r=0; $(MAKE) --no-print-directory l9-comprobar PIEZA=panel || r=1; \
+	$(MAKE) --no-print-directory l9-comprobar PIEZA=rls || r=1; \
+	$(MAKE) --no-print-directory l9-comprobar PIEZA=alerta || r=1; exit $$r
+endif
+
 ENTORNO ?= prod
 # make pipeline: carga y almacén; con la capa de IA, también las reseñas (la última definición manda).
 PIPELINE = atlantida-dbt pipeline
@@ -180,9 +214,39 @@ dbt: comprobar-env imagen ## Ejecuta dbt en el DWH (ARGS="build"; ENTORNO=dev pa
 
 pipeline: comprobar-env imagen roles-pms ## Carga incremental y almacén, y reseñas si hay IA (repetible sin duplicar; ORIGEN=pms|api; REINICIAR=1)
 	$(ELT_RUN) -e DBT_TARGET=prod $(if $(ORIGEN),-e ORIGEN_PMS=$(ORIGEN),) elt $(PIPELINE) $(if $(REINICIAR),--reiniciar,)
+	@$(MAKE) --no-print-directory superset-si-procede
 
 
+superset: comprobar-env ## Aplica los paneles de Superset como código (paneles.yml; lo hacen up, pipeline e historico)
+	@COMPOSE="$(COMPOSE)" ./scripts/aplicar_superset.sh
 
+# Superset sano: aplica (si aún faltan marts, aplicar.py lo dice, retira lo que salió de
+# paneles.yml y sale con 0; con 1 si esa retirada falla). Con el almacén parado sale con 1, porque
+# Superset guarda ahí sus metadatos y la retirada falla: lo dice y basta repetir make superset
+# cuando el almacén responda. Parado, arrancando o
+# enfermo: lo dice y sigue con 0, sin hacer fallar a up, pipeline ni historico. Solo falla si
+# Superset está sano y la aplicación o la retirada no se completan (error de la API o de
+# seguridad): lo anterior (datos cargados) queda hecho y basta repetir make superset.
+superset-si-procede:
+	@estado=$$($(COMPOSE) ps --status running --format '{{.Health}}' superset 2>/dev/null); \
+	case "$$estado" in \
+	  healthy) $(MAKE) --no-print-directory superset || { \
+	    echo "Los datos están cargados; solo falló aplicar los paneles de Superset: corrige la causa y repite make superset." >&2; \
+	    exit 1; } ;; \
+	  "") echo "Superset no está en marcha (make up): los paneles se aplicarán al arrancarlo." ;; \
+	  unhealthy) echo "AVISO: Superset no está sano (docker compose logs superset); cuando lo esté, aplica los paneles con make superset." ;; \
+	  *) echo "Superset aún está arrancando ($$estado): aplica los paneles con make superset cuando esté sano." ;; \
+	esac
+
+# Perfil informes (opcional; make up no lo arranca; antes, make up): redis y mailpit se descargan
+# la primera vez.
+informes: comprobar-env ## Alertas e informes de Superset: Celery, Redis y correo local en Mailpit, en el puerto MAILPIT_PORT de .env (la orden da su dirección; ~0,5 GB más)
+	$(COMPOSE) --profile informes up -d --wait redis mailpit superset-worker superset-beat
+	@$(MAKE) --no-print-directory superset
+	@$(COMPOSE) --profile informes port mailpit 8025 | sed 's|^|Alertas e informes en marcha: los correos se leen en Mailpit, http://|'
+
+informes-parar: ## Detiene el perfil informes (alertas e informes de Superset)
+	-$(COMPOSE) --profile informes stop superset-worker superset-beat redis mailpit
 
 semantica: comprobar-env imagen ## Capa semántica (METRICAS=revpar,adr POR=anio|mes|dia HOTEL=1 por hotel DESDE=AAAA-MM-DD HASTA=AAAA-MM-DD EXPLICAR=1 muestra el SQL)
 	$(ELT_RUN) -e DBT_TARGET=prod elt atlantida-dbt semantica --metricas $(METRICAS) --por $(POR)$(if $(HOTEL), --por-hotel,)$(if $(DESDE), --desde $(DESDE),)$(if $(HASTA), --hasta $(HASTA),)$(if $(EXPLICAR), --explicar,)
@@ -317,12 +381,15 @@ openmetadata-quitar: ## Perfil full: detiene OpenMetadata (conserva sus datos)
 .PHONY: fuentes
 .PHONY: dbt pipeline docs
 .PHONY: semantica
+.PHONY: superset superset-si-procede
+.PHONY: informes informes-parar
 .PHONY: el-estado l3-cargador l3-comprobar
 .PHONY: l4-comprobar
 .PHONY: l5-comprobar l5-nodo
 .PHONY: l6-comprobar
 .PHONY: l7-comprobar
 .PHONY: l8-comprobar
+.PHONY: l9-comprobar
 .PHONY: airbyte-instalar airbyte-configurar airbyte-sincronizar airbyte-quitar-ranura airbyte-proyecto
 .PHONY: orquestar orquestar-ui orquestar-activar orquestar-parar
 .PHONY: gobierno

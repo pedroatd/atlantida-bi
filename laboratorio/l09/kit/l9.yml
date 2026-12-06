@@ -1,0 +1,38 @@
+# Lo que declaras del cuadro de mando de tu proyecto (L9): make comprobar comprueba con ello tu
+# panel.yml, tu rls.sql y tu alerta.yml (copias de plantillas/). Cambia cada «COMPLETA».
+# nota_ejemplo.md tiene, en prosa, las decisiones de otro dominio (Huerta Común).
+#
+# rls: la seguridad a nivel de fila sobre la dimensión que elijas (una tienda, una sede, un
+# barrio…). En Huerta Común, por barrio: la dimensión es marts.dim_parcela.barrio;
+# marts.fct_cosecha lleva el barrio y marts.fct_riego no (solo parcela_sk, y la política lo busca
+# en la dimensión: «via»):
+#   dimension: {tabla: marts.dim_parcela, columna: barrio}
+#   tablas:
+#     marts.dim_parcela: {columna: barrio}
+#     marts.fct_cosecha: {columna: barrio}
+#     marts.fct_riego: {via: {clave: parcela_sk, tabla: marts.dim_parcela}}
+#   roles:
+#     huerta_norte: Norte
+#     huerta_centro: Centro
+#   lector: huerta_lector
+# (En «via», «clave» delante de «tabla»: así el comprobador de secretos del L0 no la toma por una
+# contraseña escrita tal cual.)
+# Cada rol de «roles» (al menos dos) va con el valor de la dimensión que debe ver, y nada más.
+# «lector» es el rol con el que lee tu herramienta de paneles: debe verlo todo. Los valores de
+# «roles» son datos de tu proyecto: el kit nunca los muestra.
+version: 1
+panel:
+  fichero: panel.yml  # tu panel (cópialo de plantillas/panel.yml)
+rls:
+  fichero: rls.sql  # tu RLS (cópiala de plantillas/rls.sql)
+  dimension:
+    tabla: "COMPLETA: la tabla de tu dimensión, como marts.dim_parcela"
+    columna: "COMPLETA: la columna por la que separas, como barrio"
+  tablas:
+    "COMPLETA: una tabla que proteges": "COMPLETA: {columna: …} o {via: {clave: …, tabla: …}}"
+  roles:
+    "COMPLETA: el primer rol": "COMPLETA: el valor que ve"
+    "COMPLETA: el segundo rol": "COMPLETA: el valor que ve"
+  lector: "COMPLETA: el rol de lectura de tu herramienta"
+alerta:
+  fichero: alerta.yml  # tu alerta (cópiala de plantillas/alerta.yml)

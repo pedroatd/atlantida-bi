@@ -285,6 +285,34 @@ periodo y no encaja en una métrica genérica. Sus bases operativas se publican 
 `_actual`: son el estado actual, **no** el valor maduro. Tampoco están `pickup` (es un corte
 puntual) ni los días en rojo del semáforo de aspectos.
 
+
+### La capa semántica de Superset: `kpi_base_diaria`
+
+Superset no usa MetricFlow. Sus métricas también salen de `atlantida.yml`: `atlantida-dbt generar`
+escribe `platform/viz/superset/generado/semantica.yml`, con la expresión SQL de cada KPI como
+cociente de sumas, y Superset la aplica sobre `marts_kpi.kpi_base_diaria`. Ese mart tiene una fila
+por día y hotel con las métricas base aditivas, en los días con ocupación registrada. Las reservas
+netas (y las noches reservadas) llevan su estado en el corte de madurez de su año (31 de diciembre
+más `madurez_dias`), como `kpi_periodo`: un año agregado da la cifra oficial, y un mes agregado lee
+el corte de su año, más maduro que el del mes en `kpi_periodo` (la serie mensual oficial está
+allí). En el año en curso, cuyo corte aún no ha llegado, cuentan con su estado actual. Así, cualquier filtro de periodo y de hoteles da el KPI correcto:
+suma entre suma, nunca una media de cocientes.
+
+- Seis KPI no se reagregan con sumas (`tasa_repeticion`, `dias_max_aspecto_en_rojo`, `pickup`,
+  `mpi`, `ari` y `rgi`). La sección `fuera` de `semantica.yml` dice de qué mart sale cada uno.
+- Los tres KPI con reservas netas (`cac_reserva_neta`, `cuota_directa_captacion` y
+  `estancia_media`) llevan en Superset la etiqueta «(corte anual)» y una nota en la descripción:
+  un mes agregado no es la serie mensual oficial, y una métrica con el mismo nombre debe significar
+  lo mismo.
+- Los KPI con costes (GOPPAR, coste de adquisición) quedan vacíos si el filtro toca un mes sin
+  cierre contable.
+
+`marts_kpi.kpi_aportaciones` guarda la aportación diaria de cada hecho a cada métrica base, con su
+caducidad (`valida_hasta`, la cancelación de la reserva). Permite medir un KPI en cualquier ventana
+con la madurez de las reservas.
+
+La guía de los paneles está en `platform/viz/README.md`.
+
 ## Data Vault
 
 (Véase el capítulo de Data Vault.) Además del modelo en estrella, `vault` contiene el modelo de reservas en **Data Vault**: *hubs*
@@ -332,4 +360,8 @@ y averigua qué hay detrás: es parte del trabajo del curso.
 | `mkt_fidelizacion` | Marketing (acción A3): pertenencia al programa de fidelización por huésped del *golden record*. |
 
 Los marts de huéspedes solo llevan identificadores seudónimos.
+
+
+Los paneles de Superset de cada actor leen estos marts (`platform/viz/superset/paneles.yml`)
+con `bi_reader`, que corta las consultas a los 60 s: un panel nunca lee hechos ni intermedios.
 

@@ -1,0 +1,50 @@
+# La alerta de tu proyecto (laboratorio L9). Cópialo a alerta.yml, junto a l9.yml, y cambia cada
+# «COMPLETA»: make alerta comprueba su forma y la evalúa sobre tus datos, en solo lectura: con el
+# último dato, si saltaría; y en tus periodos cerrados (los 24 últimos como mucho), en cuántos.
+# Si salta en todos o en ninguno, da un AVISO para que lo contrastes con la frecuencia que
+# esperabas (con menos de 12 periodos, el AVISO es que son pocos para contrastarlo). El kit nunca
+# muestra el valor, solo si saltaría y cuántas veces.
+#
+# - grafico: la clave de un gráfico de tu panel.yml, el que mira quien recibe la alerta;
+# - sql: UNA consulta select que devuelve un solo número (una fila y una columna). Como en
+#   Superset, empieza por select: sin with ni comentarios delante (ni dentro);
+# - operador y umbral: salta si «valor operador umbral» es cierto. El operador, entre comillas:
+#   ">", "<", ">=", "<=", "==" o "!=" (sin ellas, YAML lo lee mal).
+#   Justifica el umbral en tu nota con el coste de cada error (avisar de más, avisar de menos) y
+#   la frecuencia con que esperas que salte, no con lo que ves en tus datos. Después, make alerta
+#   dice en cuántos de tus periodos cerrados habría saltado. «0 de N» no prueba que nunca salte
+#   (con N periodos sin saltos, la frecuencia aún puede rondar 3 de N) y «N de N» cansa: compáralo
+#   con la frecuencia que esperabas; si no encaja, revisa la justificación (y con ella, si cambia,
+#   el número; nunca el número solo para quitar el AVISO) y explica en tu nota qué decides;
+# - historico.sql_periodo: la misma consulta para un periodo dado, con el parámetro %(periodo)s
+#   (un % de la consulta, como en like 'H%', puede ir tal cual);
+# - historico.periodos: una consulta que devuelve tus periodos cerrados, uno por fila (sin el
+#   periodo en curso, que aún no ha terminado).
+#
+# Un ejemplo de otro dominio, «Huerta Común» (una red de huertos urbanos inventada, con parcelas,
+# socios, riegos y cosechas); sus tablas no existen en tu proyecto. Avisa a la coordinación de
+# riego si el mes pasado se regaron más de 40 000 litros, el tope de su contrato de agua:
+#   nombre: Riego por encima del contrato de agua
+#   actor: coordinacion_riego
+#   grafico: litros_por_mes
+#   sql: >-
+#     select sum(litros) from marts.fct_riego
+#     where fecha >= date_trunc('month', current_date) - interval '1 month'
+#     and fecha < date_trunc('month', current_date)
+#   operador: ">"
+#   umbral: 40000
+#   historico:
+#     sql_periodo: >-
+#       select sum(litros) from marts.fct_riego where date_trunc('month', fecha) = %(periodo)s
+#     periodos: >-
+#       select distinct date_trunc('month', fecha) from marts.fct_riego
+#       where fecha < date_trunc('month', current_date) order by 1
+nombre: "COMPLETA: el nombre de tu alerta"
+actor: "COMPLETA: quién la recibe"
+grafico: "COMPLETA: la clave de un gráfico de tu panel.yml"
+sql: "COMPLETA: select que devuelve un solo número"
+operador: "COMPLETA: >, <, >=, <=, == o !="
+umbral: "COMPLETA: un número"
+historico:
+  sql_periodo: "COMPLETA: la misma consulta, con %(periodo)s"
+  periodos: "COMPLETA: select de tus periodos cerrados"

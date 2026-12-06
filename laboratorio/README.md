@@ -45,5 +45,12 @@ ningún kit: la construyes tú.
   clasificación por el Reglamento de IA.
 
 
+- [`l09/kit/`](l09/kit/README.md), **L9 · Cuadro de mando**: el panel de un actor de tu
+  proyecto como código, con las reglas de diseño y sus consultas en solo lectura; la seguridad a
+  nivel de fila sobre la dimensión que elijas, comprobada rol a rol en una transacción que se
+  revierte; una alerta evaluada sobre tus periodos cerrados; y tu nota con el actor y la
+  decisión, el diseño, la RLS y el umbral.
+
+
 El libro enlaza cada kit como descarga (`lNN-kit.zip`, con el número del laboratorio); también
 puedes copiar la carpeta.

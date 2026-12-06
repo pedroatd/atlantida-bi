@@ -13,33 +13,18 @@ naturales cuentan como falsas alarmas, así que es una cota inferior) y cuántas
 series sin tocar (alertas por cada 1000 días).
 
 Una serie constante tiene MAD 0: la escala tiene un mínimo relativo al nivel de la serie, así que
-un salto da una puntuación grande y finita (anomalía) y la ausencia de cambio, 0.
-
-Pieza «anomalias» de la parte guiada del laboratorio L8. Casi todo está hecho: las constantes,
-_mad, _suelo, la inyección de picos, la evaluación y la escritura en el almacén. Te faltan dos
-funciones, marcadas con «COMPLETA»:
-
-- _escala_movil: la escala robusta de cada día con los residuos de los días anteriores;
-- puntuar_serie: el esperado, el residuo, la puntuación y la alerta de cada día.
-
-El método está arriba y, paso a paso, en el ejemplo del capítulo 17 (@sec-ia-en-bi-ejemplo, tres
-alertas en una serie inventada) y en su detección de anomalías (@sec-ia-en-bi-anomalias): el
-hueco es traducirlo a código vectorizado (con numpy o pandas, sin un bucle de Python por día) y
-sin mirar el futuro. Mientras tengan su marca, lanzan NotImplementedError: make -C platform ia y
-el asset anomalias_kpi lo dicen en una línea «sin completar: …» y el resto sigue. Las pruebas de
-esta pieza (test_anomalias_* de test_piezas_l08.py) dicen lo que se espera; compruébalas con
-make -C platform l8-comprobar PIEZA=anomalias."""
+un salto da una puntuación grande y finita (anomalía) y la ausencia de cambio, 0."""
 
 from __future__ import annotations
 
 import os
-import warnings  # noqa: F401 (para _escala_movil y puntuar_serie)
+import warnings
 from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
 import psycopg
-from numpy.lib.stride_tricks import sliding_window_view  # noqa: F401 (para _escala_movil)
+from numpy.lib.stride_tricks import sliding_window_view
 
 from .evaluacion import Metrica
 from .modo import Modo
@@ -63,18 +48,15 @@ def _mad(x: np.ndarray) -> float:
 
 def _escala_movil(residuo: np.ndarray) -> np.ndarray:
     """1,4826 × MAD de los residuos de los VENTANA_ESCALA días anteriores (sin el propio día)."""
-    # COMPLETA: devuelve un array del mismo largo que residuo cuyo elemento i es la escala
-    # robusta (1,4826 × MAD, como en _mad) de los residuos con valor de los VENTANA_ESCALA días
-    # anteriores a i: el propio día no cuenta (cap. 17, @sec-ia-en-bi-anomalias: si contara, un
-    # pico agrandaría su propia escala y se taparía). Con menos de _MIN_ESCALA_DIAS residuos con
-    # valor en la ventana, NaN. Los NaN de residuo no cuentan. Sin bucle por día: piensa en una
-    # ventana deslizante sobre el array con NaN delante (sliding_window_view ya está importado)
-    # y en las funciones de numpy que ignoran los NaN. Las pruebas test_anomalias_* dicen cada
-    # caso, y test_anomalias_escala_sin_el_propio_dia, este.
-    raise NotImplementedError(
-        "completa _escala_movil: la escala robusta de los días anteriores "
-        "(laboratorio L8, pieza anomalias)"
-    )
+    n = len(residuo)
+    previos = np.concatenate([np.full(VENTANA_ESCALA, np.nan), residuo])
+    ventanas = sliding_window_view(previos, VENTANA_ESCALA)[:n]  # fila i: días i-90 … i-1
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # ventanas vacías: NaN a propósito
+        mediana = np.nanmedian(ventanas, axis=1)
+        mad = np.nanmedian(np.abs(ventanas - mediana[:, None]), axis=1)
+    validos = (~np.isnan(ventanas)).sum(axis=1)
+    return np.where(validos >= _MIN_ESCALA_DIAS, 1.4826 * mad, np.nan)
 
 
 def _suelo(nivel) -> np.ndarray:
@@ -84,22 +66,26 @@ def _suelo(nivel) -> np.ndarray:
 def puntuar_serie(serie: pd.Series) -> pd.DataFrame:
     """Índice: cada fecha diaria entre la primera y la última de la serie (los huecos quedan con
     valor NaN y no se puntúan). Las primeras MIN_HISTORIA fechas no se puntúan."""
-    # COMPLETA: sigue el método del docstring del módulo, el mismo del ejemplo del cap. 17
-    # (@sec-ia-en-bi-ejemplo), en este orden:
-    # 1. la serie ordenada por fecha y con frecuencia diaria (los días que faltan, con NaN);
-    # 2. el esperado de cada día: la mediana del mismo día de la semana en las SEMANAS semanas
-    #    anteriores, solo si al menos SEMANAS // 2 de ellas tienen valor (si no, NaN);
-    # 3. el residuo (valor − esperado) y su escala con _escala_movil, con el mínimo _suelo del
-    #    esperado para que una serie constante no divida por cero;
-    # 4. la puntuación (residuo / escala), sin puntuar las primeras MIN_HISTORIA fechas, y la
-    #    alerta cuando |puntuación| > UMBRAL (un día sin puntuación nunca alerta).
-    # Devuelve un DataFrame con el índice diario y las columnas valor, esperado, puntuacion y
-    # es_anomalia (booleana). Nada de un día puede depender de los días siguientes. Sin bucle por
-    # día: desplazar la serie semana a semana da los días anteriores de cada fecha. Las pruebas
-    # test_anomalias_* dicen cada caso.
-    raise NotImplementedError(
-        "completa puntuar_serie: el esperado, la puntuación y la alerta de cada día "
-        "(laboratorio L8, pieza anomalias)"
+    s = serie.sort_index().astype(float).asfreq("D")
+    x = s.to_numpy()
+    rezagos = np.column_stack([s.shift(7 * k).to_numpy() for k in range(1, SEMANAS + 1)])
+    validos = (~np.isnan(rezagos)).sum(axis=1)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # filas sin rezagos: NaN a propósito
+        esperado = np.where(validos >= SEMANAS // 2, np.nanmedian(rezagos, axis=1), np.nan)
+    residuo = x - esperado
+    escala = _escala_movil(residuo)
+    escala = np.where(np.isnan(escala), np.nan, np.maximum(escala, _suelo(esperado)))
+    puntuacion = residuo / escala
+    puntuacion[:MIN_HISTORIA] = np.nan
+    return pd.DataFrame(
+        {
+            "valor": x,
+            "esperado": esperado,
+            "puntuacion": puntuacion,
+            "es_anomalia": np.nan_to_num(np.abs(puntuacion), nan=0.0) > UMBRAL,
+        },
+        index=s.index,
     )
 
 

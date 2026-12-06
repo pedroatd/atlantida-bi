@@ -1,0 +1,566 @@
+# Paneles de Superset de Atlántida como código (capítulo 18). construir.py lo convierte en el
+# paquete de importación y aplicar.py lo aplica (make superset). Cada gráfico tiene título con su
+# unidad y una descripción (texto alternativo); cada panel, su vista de tabla. Colores: solo la
+# paleta «atlantida» (paleta.json, la del libro). Sin doble eje ni tartas. Las direcciones de hotel
+# solo ven su hotel (RLS sobre la columna «hotel» o «ambito» de cada dataset).
+# Periodo: los gráficos siguen el filtro de periodo del panel salvo «periodo: false» (obligatorio en
+# los datasets con «reloj: real» —hora real de la plataforma— o «reloj: prevision» —fechas
+# futuras—, y en las tablas que comparan años). Un gráfico fuera de un filtro de su panel lo dice
+# en su descripción. «filas_por_hotel: opcional»: un hotel puede no tener filas (aplicar.py
+# --comprobar avisa en vez de fallar, pero sigue fallando si una dirección ve otro hotel).
+# Lectura sin el código: «valores» da el texto de cada código (un dataset que lo pide tiene
+# {columna}_nombre y validar exige enseñar esa, no el código); una línea con «por» declara
+# series_max (como mucho 6, los colores de la paleta) o filtra esa columna; «orden» es ascendente
+# y «-columna», descendente; las tablas por fecha salen por fecha; sin barras de celda salvo
+# «barras: true». «periodo: {meses, segun}» en un panel: abre con los últimos meses con datos
+# de ese dataset (aplicar.py lo calcula al aplicar); sin él, con rango_tiempo (el año evaluado).
+# Los roles actor_* y bi_hotel_* son de aplicar.py: no los asignes a mano ni crees roles con
+# esos prefijos (ver README.md). Un actor u hotel que sale de aquí se desactiva, no se borra.
+version: 1
+base_de_datos: {nombre: Atlántida DWH}
+hoteles: [TFN, ADJ, MSP, TEJ, YAI, JAN]
+actores: [direccion, revenue, marketing, dir_hotel, datos]
+# Periodo por omisión de los filtros nativos de cada panel: el año evaluado de atlantida.yml
+# (fin excluido, como en Superset). Cada actor lo cambia en el panel.
+rango_tiempo: "2025-01-01 : 2026-01-01"
+# Nombre visible de cada columna que enseña un gráfico (cabeceras de las tablas): construir.py lo
+# pone en el dataset y validar exige uno para cada columna mostrada.
+etiquetas:
+  accion_id: Acción
+  avisos: Avisos del método
+  alerta_id: Regla de alerta
+  ambito: Ámbito
+  aspecto: Aspecto
+  completo: Periodo completo
+  concluyente: Concluyente
+  conjunto: Conjunto
+  contexto: Comparación (referencia, margen y muestra)
+  corte: Corte
+  cumple: Cumple la meta
+  datos_completos: Datos completos
+  desde: Desde
+  destinatario: Destinatario
+  detalle: Detalle
+  efecto_texto: Efecto estimado (con su unidad)
+  error_placebo_texto: Error placebo
+  emitida_en: Emitida el
+  en_campana: En campaña
+  enunciado: Enunciado
+  es_reembolsable: Reembolsable
+  estado: Estado
+  evaluacion: Evaluación
+  externo: Envía datos fuera
+  fecha: Fecha
+  fecha_estancia: Fecha de estancia
+  filas: Filas
+  fuente: Fuente
+  grupos: Grupos comparados (piloto y control)
+  guardarrailes_ok: Guardarraíles cumplidos
+  hotel: Hotel
+  huespedes: Huéspedes
+  indice: Índice de logro (0 a 1)
+  inicio: Inicio
+  isla: Isla
+  kpi: KPI (código)
+  kpis_sin_dato: KPI sin dato
+  limitaciones: Limitaciones
+  logrado: Logrado
+  lote: Lote
+  mercado_istac: Mercado emisor
+  mes: Mes
+  meta_texto: Meta
+  metodo: Método
+  metrica: Métrica
+  modelo: Modelo
+  modo: Modo
+  motivo: Motivo
+  n: Casos (n)
+  n_placebos: Placebos (n)
+  nombre: Nombre
+  objetivo_id: Objetivo
+  oficial: Oficial
+  operacion: Operación
+  papel: Papel
+  periodo_id: Periodo
+  proveedor: Proveedor
+  segmento: Segmento
+  semaforo: Semáforo
+  semana: Semana
+  solapes: Otras acciones que pueden mezclarse
+  tabla: Tabla
+  tarea: Tarea
+  tendencia_previa_texto: Tendencia previa (placebo de los años anteriores)
+  tipo: Tipo
+  tipo_canal: Tipo de canal
+  tipo_habitacion: Tipo de habitación
+  tramo_antelacion: Antelación (días)
+  umbral: Umbral
+  valor: Valor
+  ventana: Ventana evaluada
+  ventana_antes: Ventana del año anterior
+  version: Versión
+# Texto de cada código (columna → {código: texto}): {columna}_nombre en los datasets que lo piden
+# en «valores». Un código sin texto sale tal cual; un nulo, «Sin dato».
+valores:
+  semaforo: {verde: Verde, ambar: Ámbar, rojo: Rojo, sin_datos: Sin datos}
+  evaluacion: {anual: Año completo, ytd: Acumulado del año}
+  tipo_canal: {directo: Directo, ota: OTA (agencia en línea), agencia: Agencia de viajes, turoperador: Turoperador}
+  aspecto:
+    personal: Personal
+    ruido: Ruido
+    comida: Comida
+    ubicacion: Ubicación
+    relacion_calidad_precio: Relación calidad-precio
+    limpieza: Limpieza
+    climatizacion: Climatización
+    instalaciones: Instalaciones
+  tipo: {fuera_de_servicio: Habitaciones fuera de servicio, anomalia_kpi: Día anómalo de un KPI, aspecto_en_rojo: Aspecto en rojo}
+  estado:
+    ok: Correcta
+    error: Con error
+    instantanea: Instantánea
+    nueva: Nueva
+    accion_simulada: Acción simulada (sin escribir)
+    accion_escrita: Acción escrita en el PMS
+    sin_accion: Sin acción
+    saltada: Saltada
+    revertida: Revertida
+    evaluada: Evaluada
+    no_evaluable: No evaluable
+  destinatario: {direccion: Dirección general, revenue: Revenue manager, marketing: Dirección de marketing, dir_hotel: Direcciones de hotel, datos: Datos}
+  operacion: {insert: Alta, cierre: Cierre, borrado: Baja}
+  papel: {exito: Criterio de éxito, guardarrail: Guardarraíl}
+  metodo: {antes_despues: Antes y después, diferencias_en_diferencias: Diferencias en diferencias, grupo_control: Grupo de control, pickup: Pickup}
+
+datasets:
+  kpi_base_diaria: {esquema: marts_kpi, tabla: kpi_base_diaria, tiempo: fecha, reloj: simulado, hotel: hotel, metricas: semantica,
+                    descripcion: "KPI de atlantida.yml calculados con su fórmula sobre sumas diarias (capa semántica)."}
+  kpi_periodo:
+    esquema: marts_kpi
+    tabla: kpi_periodo
+    tiempo: desde
+    reloj: simulado
+    hotel: ambito
+    descripcion: KPI oficiales por periodo (año, mes, acumulado) y ámbito; agrupa siempre por periodo y ámbito.
+    # kpi_nombre y valor_texto: nombre del KPI y valor con la unidad de su KPI (como en Dash);
+    # las series de un solo tipo de unidad toman su formato de la unidad (construir.py).
+    kpi_formateado: {kpi: kpi, valores: {valor: Valor}}
+    si_no: [completo]
+    metricas:
+      valor: {expresion: MAX(valor), etiqueta: Valor del KPI, formato: ',.3~f', descripcion: Valor del KPI en el periodo y ámbito (una fila por combinación).}
+  objetivo_logro:
+    esquema: marts_kpi
+    tabla: objetivo_logro
+    hotel: ambito
+    si_no: [guardarrailes_ok, logrado, datos_completos]  # «Sí» / «No» en las tablas
+    valores: [semaforo, evaluacion]
+    calculadas:
+      kpis_sin_dato_texto: {expresion: "COALESCE(NULLIF(kpis_sin_dato, ''), 'Ninguno')", etiqueta: KPI sin dato, muestra: kpis_sin_dato}
+    descripcion: Índice de logro y semáforo de cada objetivo.
+    metricas:
+      indice: {expresion: MAX(indice), etiqueta: Índice de logro (0 a 1), formato: .2f, descripcion: Índice de logro (0 a 1) del objetivo.}
+  rev_pickup:
+    esquema: marts_revenue
+    tabla: rev_pickup
+    tiempo: corte
+    reloj: simulado
+    hotel: hotel
+    metricas:
+      pickup: {expresion: SUM(pickup), etiqueta: Pickup (noches), formato: ',d', descripcion: Noches netas captadas en los 7 días hasta el corte; no sumar entre cortes.}
+  rev_cancelacion_segmentos:
+    esquema: marts_revenue
+    tabla: rev_cancelacion_segmentos
+    si_no: [es_reembolsable]
+    valores: [tipo_canal]
+    tiempo: mes_llegada
+    reloj: simulado
+    hotel: hotel
+    metricas:
+      tasa_cancelacion_seg: {expresion: 'SUM(reservas_canceladas_llegada) * 1.0 / NULLIF(SUM(reservas_llegada), 0)', etiqueta: Tasa de cancelación del segmento, formato: .1%, descripcion: Canceladas por el cliente entre reservas de la cohorte de llegada.}
+  rev_precios_diarios:
+    esquema: marts_revenue
+    tabla: rev_precios_diarios
+    tiempo: fecha
+    reloj: simulado
+    hotel: hotel
+    metricas:
+      adr_tipo: {expresion: 'SUM(adr * noches) / NULLIF(SUM(noches), 0)', etiqueta: ADR (EUR), formato: ',.2f', descripcion: Tarifa media ponderada por noches.}
+      indice_precio: {expresion: '100.0 * SUM(CASE WHEN adr_compset IS NOT NULL THEN adr * noches END) / NULLIF(SUM(adr_compset * noches), 0)', etiqueta: Índice de precio (100 = compset), formato: .1f, descripcion: 100 × ADR propio / ADR del compset ponderados por noches vendidas (días con informe del compset).}
+  rev_tarifas_mercado:
+    esquema: marts_revenue
+    tabla: rev_tarifas_mercado
+    tiempo: fecha_estancia
+    reloj: simulado
+    metricas:
+      tarifa_min: {expresion: MIN(tarifa_min), etiqueta: Tarifa mínima del mercado (EUR), formato: ',.2f', descripcion: Mínima publicada 7 días antes.}
+      tarifa_mediana: {expresion: AVG(tarifa_mediana), etiqueta: Tarifa mediana del mercado (EUR), formato: ',.2f', descripcion: Media de las medianas diarias publicadas 7 días antes.}
+      tarifa_max: {expresion: MAX(tarifa_max), etiqueta: Tarifa máxima del mercado (EUR), formato: ',.2f', descripcion: Máxima publicada 7 días antes.}
+  rev_ocupacion_tipo:
+    esquema: marts_revenue
+    tabla: rev_ocupacion_tipo
+    tiempo: fecha
+    reloj: simulado
+    hotel: hotel
+    metricas:
+      ocupacion_tipo: {expresion: 'SUM(noches_vendidas) * 1.0 / NULLIF(SUM(habitaciones), 0)', etiqueta: Ocupación del tipo, formato: .1%, descripcion: Noches vendidas entre habitaciones del tipo (sin descontar bloqueos).}
+  rev_prevision_vigente:
+    esquema: marts_revenue
+    tabla: rev_prevision_vigente
+    tiempo: fecha
+    reloj: prevision  # fechas futuras desde el último origen: fuera del periodo evaluado
+    hotel: hotel
+    valores: [metodo]
+    metricas:
+      ocupacion_prevista: {expresion: AVG(ocupacion), etiqueta: Ocupación prevista, formato: .1%, descripcion: Previsión del método oficial desde el último origen (módulo de IA); una fila por hotel y día.}
+      ocupacion_inferior: {expresion: AVG(inferior), etiqueta: Límite inferior, formato: .1%, descripcion: Límite inferior del intervalo de la previsión.}
+      ocupacion_superior: {expresion: AVG(superior), etiqueta: Límite superior, formato: .1%, descripcion: Límite superior del intervalo de la previsión.}
+  mkt_mix_canal_mensual:
+    esquema: marts_marketing
+    tabla: mkt_mix_canal_mensual
+    valores: [tipo_canal]
+    tiempo: mes
+    reloj: simulado
+    hotel: hotel
+    metricas:
+      noches_canal: {expresion: SUM(noches), etiqueta: Noches vendidas, formato: ',d', descripcion: Noches vendidas por el canal.}
+      comisiones_canal: {expresion: SUM(comisiones), etiqueta: Comisiones (EUR), formato: ',.0f', descripcion: Comisiones pagadas al canal.}
+  mkt_captacion_semanal:
+    esquema: marts_marketing
+    tabla: mkt_captacion_semanal
+    tiempo: semana
+    reloj: simulado
+    hotel: hotel
+    calculadas:
+      campana: {expresion: "CASE WHEN en_campana THEN 'En campaña' ELSE 'Fuera de campaña' END", etiqueta: Campaña, muestra: en_campana}
+    metricas:
+      captacion_directa: {expresion: 'SUM(noches_reservadas_directo_actual) * 1.0 / NULLIF(SUM(noches_por_reserva_actual), 0)', etiqueta: Cuota directa de captación, formato: .1%, descripcion: Noches netas reservadas por el canal directo entre noches netas reservadas.}
+  mkt_cuota_mercado_istac:
+    esquema: marts_marketing
+    tabla: mkt_cuota_mercado_istac
+    tiempo: mes
+    reloj: simulado
+    metricas:
+      cuota_mercado: {expresion: 'SUM(CASE WHEN llegadas_istac IS NOT NULL THEN viajeros_atlantida END) / NULLIF(SUM(llegadas_istac), 0)', etiqueta: Cuota de mercado, formato: .2%, descripcion: Viajeros alojados entre llegadas de turistas del ISTAC.}
+  segmento_perfil: {esquema: ml, tabla: segmento_perfil, descripcion: Perfiles de los segmentos de huéspedes (módulo de IA).}
+  exp_aspectos_diario:
+    esquema: marts_experiencia
+    tabla: exp_aspectos_diario
+    valores: [aspecto]
+    tiempo: fecha
+    reloj: simulado
+    hotel: hotel
+    filas_por_hotel: opcional  # depende del volumen de reseñas y bloqueos: un hotel puede no tener
+    metricas:
+      dias_en_rojo: {expresion: 'SUM(CASE WHEN en_rojo THEN 1 ELSE 0 END)', etiqueta: Días en rojo, formato: ',d', descripcion: Días en que el aspecto estaba en rojo (semáforo de O4).}
+      sentimiento: {expresion: AVG(sentimiento_medio), etiqueta: Sentimiento medio (−1 a 1), formato: .2f, descripcion: Polaridad media de las menciones en la ventana móvil.}
+  exp_incidencias:
+    esquema: marts_experiencia
+    tabla: exp_incidencias
+    valores: [tipo]
+    tiempo: fecha
+    reloj: simulado
+    hotel: hotel
+    filas_por_hotel: opcional  # depende del volumen de reseñas y bloqueos: un hotel puede no tener
+    metricas:
+      incidencias: {expresion: SUM(cantidad), etiqueta: Incidencias, formato: ',d', descripcion: 'Habitaciones fuera de servicio, aspectos en rojo y días anómalos.'}
+  carga:
+    esquema: meta
+    tabla: carga
+    valores: [estado]
+    tiempo: inicio
+    reloj: real  # hora real de la plataforma, no la simulada
+    tipo_tiempo: TIMESTAMP WITH TIME ZONE
+    metricas:
+      cargas: {expresion: COUNT(*), etiqueta: Cargas, formato: ',d', descripcion: Cargas registradas.}
+      filas_cargadas: {expresion: SUM(filas), etiqueta: Filas cargadas, formato: ',d', descripcion: Filas nuevas o cambiadas.}
+  modelo_ia: {esquema: meta, tabla: modelo_ia, descripcion: Fichas de los modelos de IA., si_no: [oficial, externo]}
+  evaluacion_modelo: {esquema: ml, tabla: evaluacion_modelo, descripcion: Métricas de evaluación de los modelos de IA.}
+
+graficos:
+  # --- Dirección general (estratégico, mensual) -------------------------------------------------
+  dir_revpar: {dataset: kpi_base_diaria, tipo: numero, titulo: RevPAR (EUR) — dirección, descripcion: RevPAR del periodo filtrado (toda la historia si no se filtra)., metricas: [revpar]}
+  dir_goppar: {dataset: kpi_base_diaria, tipo: numero, titulo: GOPPAR (EUR), descripcion: GOPPAR de los meses con cierre contable., metricas: [goppar]}
+  dir_nps: {dataset: kpi_base_diaria, tipo: numero, titulo: NPS (puntos) — dirección, descripcion: NPS sobre la recomendación de las reseñas., metricas: [nps]}
+  dir_logro_tabla:
+    dataset: objetivo_logro
+    tipo: tabla
+    titulo: Objetivos del año — índice de logro (0 a 1) y semáforo
+    descripcion: >-
+      Índice de logro anual de cada objetivo y ámbito, con el semáforo escrito (verde, ámbar, rojo
+      o sin datos). No sigue el filtro de periodo (siempre el año evaluado). No sigue el filtro de
+      hotel (todos los ámbitos; busca el hotel en la tabla).
+    columnas: [objetivo_id, enunciado, ambito, indice, semaforo_nombre, guardarrailes_ok_si_no, logrado_si_no, datos_completos_si_no]
+    filtros: [{columna: evaluacion, op: '==', valor: anual}]
+    orden: [objetivo_id, ambito]
+  dir_logro_ytd:
+    dataset: objetivo_logro
+    tipo: linea
+    titulo: Índice de logro acumulado por mes de la cadena (0 a 1)
+    descripcion: >-
+      Una línea por objetivo: acumulado del año evaluado al cierre de cada mes frente al mismo
+      tramo del año base. No sigue el filtro de periodo (siempre el año evaluado). No sigue el
+      filtro de hotel (cadena).
+    eje: mes
+    metricas: [indice]
+    por: [objetivo_id]
+    series_max: 6
+    eje_y: [0, 1]
+    filtros: [{columna: evaluacion, op: '==', valor: ytd}, {columna: ambito, op: '==', valor: CADENA}]
+  dir_logro_ytd_tabla:
+    dataset: objetivo_logro
+    tipo: tabla
+    titulo: Índice de logro acumulado por mes de la cadena (tabla)
+    descripcion: >-
+      Vista de tabla del seguimiento mensual. No sigue el filtro de periodo (siempre el año
+      evaluado). No sigue el filtro de hotel (cadena).
+    columnas: [objetivo_id, mes, indice, semaforo_nombre]
+    filtros: [{columna: evaluacion, op: '==', valor: ytd}, {columna: ambito, op: '==', valor: CADENA}]
+    orden: [objetivo_id, mes]
+  dir_eur_linea: {dataset: kpi_base_diaria, tipo: linea, titulo: 'RevPAR, ADR y TRevPAR mensuales (EUR)', descripcion: 'Evolución mensual de los tres KPI en euros (misma escala).', metricas: [revpar, adr, trevpar], grano: P1M}
+  dir_ratios_linea: {dataset: kpi_base_diaria, tipo: linea, titulo: Cuota directa e ingreso perdido neto mensuales (%), descripcion: Evolución mensual de dos proporciones (misma escala)., metricas: [cuota_directa, ingreso_perdido_neto], grano: P1M}
+  dir_rgi_linea:
+    dataset: kpi_periodo
+    tipo: linea
+    titulo: RGI mensual de la cadena (100 = compset)
+    descripcion: Índice de ingreso por habitación frente al compset. No sigue el filtro de hotel (cadena).
+    metricas: [valor]
+    grano: P1M
+    filtros: [{columna: tipo_periodo, op: '==', valor: mes}, {columna: kpi, op: '==', valor: rgi}, {columna: ambito, op: '==', valor: CADENA}]
+  dir_repeticion_linea:
+    dataset: kpi_periodo
+    tipo: linea
+    titulo: Tasa de repetición mensual de la cadena (%)
+    descripcion: Huéspedes con otra estancia en los 24 meses previos (golden record). No sigue el filtro de hotel (cadena).
+    metricas: [valor]
+    grano: P1M
+    filtros: [{columna: tipo_periodo, op: '==', valor: mes}, {columna: kpi, op: '==', valor: tasa_repeticion}, {columna: ambito, op: '==', valor: CADENA}]
+  dir_kpis_tabla: {dataset: kpi_base_diaria, tipo: tabla, titulo: KPI de dirección por mes y hotel (tabla), descripcion: Vista de tabla de los KPI de dirección por mes y hotel., metricas: [revpar, adr, trevpar, goppar, cuota_directa, ingreso_perdido_neto, nps], por: [fecha, hotel], grano: P1M}
+  dir_periodo_tabla:
+    dataset: kpi_periodo
+    tipo: tabla
+    titulo: RGI y repetición mensuales de la cadena (tabla)
+    descripcion: Vista de tabla de los KPI que no se reagregan con sumas. No sigue el filtro de hotel (cadena).
+    columnas: [desde, kpi_nombre, valor_texto]
+    filtros: [{columna: tipo_periodo, op: '==', valor: mes}, {columna: kpi, op: IN, valor: [rgi, tasa_repeticion]}, {columna: ambito, op: '==', valor: CADENA}]
+    orden: [desde]
+  # --- Revenue manager (táctico, diario) --------------------------------------------------------
+  rev_ocupacion: {dataset: kpi_base_diaria, tipo: numero, titulo: Ocupación (%) — revenue, descripcion: "Ocupación del periodo filtrado (por omisión, los dos últimos meses con datos).", metricas: [ocupacion]}
+  rev_adr: {dataset: kpi_base_diaria, tipo: numero, titulo: ADR (EUR) — revenue, descripcion: "Tarifa media diaria del periodo filtrado (por omisión, los dos últimos meses con datos).", metricas: [adr]}
+  rev_revpar: {dataset: kpi_base_diaria, tipo: numero, titulo: RevPAR (EUR) — revenue, descripcion: "RevPAR del periodo filtrado (por omisión, los dos últimos meses con datos).", metricas: [revpar]}
+  rev_ocupacion_linea: {dataset: kpi_base_diaria, tipo: linea, titulo: Ocupación diaria por hotel (%), descripcion: Ocupación diaria de cada hotel (leyenda con el código; elige uno en el filtro de hotel para verlo solo)., metricas: [ocupacion], por: [hotel], grano: P1D, series_max: 6, eje_y: [0, 1]}
+  rev_pickup_linea: {dataset: rev_pickup, tipo: linea, titulo: Pickup diario por hotel (noches), descripcion: Noches netas captadas en los 7 días hasta cada corte (elige un hotel en el filtro para verlo solo)., metricas: [pickup], por: [hotel], grano: P1D, series_max: 6}
+  rev_indices_linea:
+    dataset: kpi_periodo
+    tipo: linea
+    titulo: MPI, ARI y RGI mensuales de la cadena (100 = compset)
+    descripcion: >-
+      Posición frente al compset (los tres índices en puntos; el pickup, en noches, va en su
+      propio gráfico). No sigue el filtro de hotel (cadena).
+    metricas: [valor]
+    por: [kpi_nombre]
+    grano: P1M
+    filtros: [{columna: tipo_periodo, op: '==', valor: mes}, {columna: kpi, op: IN, valor: [mpi, ari, rgi]}, {columna: ambito, op: '==', valor: CADENA}]
+  rev_precios_linea: {dataset: rev_precios_diarios, tipo: linea, titulo: Índice de precio diario frente al compset por hotel (100 = paridad), descripcion: 100 × ADR propio / ADR del compset ponderados por noches vendidas (elige un hotel en el filtro para verlo solo)., metricas: [indice_precio], por: [hotel], grano: P1D, series_max: 6}
+  rev_tarifas_linea: {dataset: rev_tarifas_mercado, tipo: linea, titulo: Tarifa mediana diaria del mercado (EUR), descripcion: Tarifas publicadas por la competencia 7 días antes de la estancia. No sigue el filtro de hotel (mercado)., metricas: [tarifa_mediana], grano: P1D}
+  rev_cancelacion_barras: {dataset: rev_cancelacion_segmentos, tipo: barras, titulo: Cancelación por antelación y canal (%), descripcion: Tasa de cancelación del cliente por tramo de antelación y tipo de canal., eje: tramo_antelacion, metricas: [tasa_cancelacion_seg], por: [tipo_canal_nombre]}
+  rev_cupos_barras: {dataset: rev_ocupacion_tipo, tipo: barras, titulo: Ocupación por tipo de habitación y hotel (%), descripcion: Noches vendidas entre habitaciones de cada tipo., eje: tipo_habitacion, metricas: [ocupacion_tipo], por: [hotel]}
+  rev_prevision_linea:
+    dataset: rev_prevision_vigente
+    tipo: linea
+    titulo: Ocupación prevista con su intervalo (%)
+    descripcion: >-
+      Previsión del método oficial (módulo de IA) para los próximos días desde el último origen,
+      con los límites inferior y superior de su intervalo: media de los hoteles elegidos en el
+      filtro de hotel (todos si no eliges ninguno; cada hotel, en la tabla). No sigue el filtro de
+      periodo (fechas futuras).
+    metricas: [ocupacion_inferior, ocupacion_prevista, ocupacion_superior]
+    grano: P1D
+    periodo: false
+    eje_y: [0, 1]
+  rev_kpis_tabla: {dataset: kpi_base_diaria, tipo: tabla, titulo: KPI del revenue manager por día y hotel (tabla), descripcion: Vista de tabla de los KPI del revenue manager., metricas: [ocupacion, adr, revpar, tasa_cancelacion, tasa_cancelacion_ota, ingreso_perdido_neto, lead_time_medio, estancia_media], por: [fecha, hotel], grano: P1D, limite: 5000}
+  rev_periodo_tabla:
+    dataset: kpi_periodo
+    tipo: tabla
+    titulo: Índices frente al compset y pickup mensuales de la cadena (tabla)
+    descripcion: Vista de tabla de MPI, ARI, RGI y pickup. No sigue el filtro de hotel (cadena).
+    columnas: [desde, kpi_nombre, valor_texto]
+    filtros: [{columna: tipo_periodo, op: '==', valor: mes}, {columna: kpi, op: IN, valor: [mpi, ari, rgi, pickup]}, {columna: ambito, op: '==', valor: CADENA}]
+    orden: [desde]
+  rev_detalle_tabla: {dataset: rev_pickup, tipo: tabla, titulo: Pickup por corte y hotel (tabla), descripcion: Vista de tabla del pickup (una fila por corte y hotel; no se suma entre cortes)., metricas: [pickup], por: [corte, hotel], grano: P1D, limite: 5000}
+  rev_precios_tabla: {dataset: rev_precios_diarios, tipo: tabla, titulo: Precio frente al compset por día y hotel (tabla), descripcion: Vista de tabla de precios., metricas: [adr_tipo, indice_precio], por: [fecha, hotel], grano: P1D, limite: 5000}
+  rev_tipos_tabla: {dataset: rev_precios_diarios, tipo: tabla, titulo: Precio frente al compset por hotel y tipo de habitación (tabla), descripcion: ADR e índice de precio de cada tipo de habitación en el periodo filtrado., metricas: [adr_tipo, indice_precio], por: [hotel, tipo_habitacion]}
+  rev_tarifas_tabla: {dataset: rev_tarifas_mercado, tipo: tabla, titulo: Tarifas diarias del mercado (tabla), descripcion: Vista de tabla de las tarifas de la competencia. No sigue el filtro de hotel (mercado)., metricas: [tarifa_min, tarifa_mediana, tarifa_max], por: [fecha_estancia], grano: P1D}
+  rev_cancelacion_tabla:
+    dataset: rev_cancelacion_segmentos
+    tipo: tabla
+    titulo: Cancelación por segmento (tabla)
+    descripcion: Vista de tabla de la cancelación por segmento.
+    metricas: [tasa_cancelacion_seg]
+    por:
+      - tipo_canal_nombre
+      - tramo_antelacion
+  rev_cupos_tabla: {dataset: rev_ocupacion_tipo, tipo: tabla, titulo: Ocupación por tipo de habitación (tabla), descripcion: Vista de tabla de los cupos., metricas: [ocupacion_tipo], por: [hotel, tipo_habitacion]}
+  rev_prevision_tabla: {dataset: rev_prevision_vigente, tipo: tabla, titulo: Ocupación prevista por día y hotel (tabla), descripcion: Vista de tabla de la previsión con su intervalo. No sigue el filtro de periodo (fechas futuras)., metricas: [ocupacion_inferior, ocupacion_prevista, ocupacion_superior], por: [fecha, hotel, metodo_nombre], grano: P1D, periodo: false, limite: 5000}
+  # --- Dirección de marketing (táctico, semanal) ------------------------------------------------
+  mkt_cuota: {dataset: kpi_base_diaria, tipo: numero, titulo: Cuota directa (%), descripcion: Noches del canal directo entre noches vendidas., metricas: [cuota_directa]}
+  mkt_cac:
+    dataset: kpi_base_diaria
+    tipo: numero
+    titulo: Coste de adquisición por reserva neta (EUR)
+    descripcion: >-
+      Comisiones y marketing atribuido entre reservas netas (meses con cierre). Las reservas
+      netas se leen en el corte de madurez de su año, como el KPI oficial: con el año entero
+      filtrado coincide con el scorecard; la serie mensual oficial está en «Todos los KPI»
+      (kpi_periodo).
+    metricas: [cac_reserva_neta]
+  mkt_nps: {dataset: kpi_base_diaria, tipo: numero, titulo: NPS (puntos) — marketing, descripcion: NPS sobre la recomendación., metricas: [nps]}
+  mkt_mix_barras: {dataset: mkt_mix_canal_mensual, tipo: barras, titulo: Noches por tipo de canal y mes (noches), descripcion: Mezcla de canales (barras apiladas con el valor escrito)., metricas: [noches_canal], por: [tipo_canal_nombre], grano: P1M, apilado: true}
+  mkt_captacion_linea: {dataset: mkt_captacion_semanal, tipo: linea, titulo: Cuota directa de captación semanal en campaña o no (%), descripcion: Noches netas reservadas por el canal directo; separa las semanas de campaña., metricas: [captacion_directa], por: [campana], grano: P1W, series_max: 2}
+  mkt_ratios_linea: {dataset: kpi_base_diaria, tipo: linea, titulo: Cuota directa por estancia y por captación (%), descripcion: Las dos cuotas directas del capítulo 3 (misma escala)., metricas: [cuota_directa, cuota_directa_captacion], grano: P1M}
+  mkt_repeticion_linea:
+    dataset: kpi_periodo
+    tipo: linea
+    titulo: Tasa de repetición mensual de la cadena (%) — marketing
+    descripcion: Huéspedes repetidores sobre el golden record. No sigue el filtro de hotel (cadena).
+    metricas: [valor]
+    grano: P1M
+    filtros: [{columna: tipo_periodo, op: '==', valor: mes}, {columna: kpi, op: '==', valor: tasa_repeticion}, {columna: ambito, op: '==', valor: CADENA}]
+  mkt_istac_barras: {dataset: mkt_cuota_mercado_istac, tipo: barras, titulo: Cuota de mercado por mercado emisor e isla (%), descripcion: Viajeros alojados entre llegadas del ISTAC. No sigue el filtro de hotel (isla y mercado)., eje: mercado_istac, metricas: [cuota_mercado], por: [isla]}
+  mkt_kpis_tabla: {dataset: kpi_base_diaria, tipo: tabla, titulo: KPI de marketing por mes y hotel (tabla), descripcion: "Vista de tabla de los KPI de marketing. El CAC de cada mes lee las reservas netas en el corte de madurez de su año (más maduro que la serie mensual oficial de kpi_periodo, en el panel de datos).", metricas: [ocupacion, goppar, cuota_directa, cuota_directa_captacion, cac_reserva_neta, nps], por: [fecha, hotel], grano: P1M}
+  mkt_mix_tabla: {dataset: mkt_mix_canal_mensual, tipo: tabla, titulo: Mezcla de canales por mes (tabla), descripcion: Vista de tabla de noches y comisiones por canal., metricas: [noches_canal, comisiones_canal], por: [mes, tipo_canal_nombre], grano: P1M}
+  mkt_captacion_tabla: {dataset: mkt_captacion_semanal, tipo: tabla, titulo: Captación directa por semana (tabla), descripcion: Vista de tabla de la captación., metricas: [captacion_directa], por: [semana, campana], grano: P1W}
+  mkt_periodo_tabla:
+    dataset: kpi_periodo
+    tipo: tabla
+    titulo: Repetición mensual de la cadena (tabla)
+    descripcion: Vista de tabla de la tasa de repetición. No sigue el filtro de hotel (cadena).
+    columnas: [desde, kpi_nombre, valor_texto]
+    filtros: [{columna: tipo_periodo, op: '==', valor: mes}, {columna: kpi, op: '==', valor: tasa_repeticion}, {columna: ambito, op: '==', valor: CADENA}]
+    orden: [desde]
+  mkt_istac_tabla: {dataset: mkt_cuota_mercado_istac, tipo: tabla, titulo: Cuota de mercado (tabla), descripcion: Vista de tabla de la cuota de mercado. No sigue el filtro de hotel (isla y mercado)., metricas: [cuota_mercado], por: [isla, mercado_istac]}
+  mkt_segmentos_tabla: {dataset: segmento_perfil, tipo: tabla, titulo: Segmentos de huéspedes (IA), descripcion: Perfiles de los segmentos de comportamiento (sin atributos protegidos). No sigue el filtro de periodo (último modelo). No sigue el filtro de hotel (toda la cadena)., columnas: [modelo, segmento, nombre, huespedes]}
+  # --- Direcciones de hotel (operativo, diario; RLS: solo su hotel) -----------------------------
+  hot_ocupacion: {dataset: kpi_base_diaria, tipo: numero, titulo: Ocupación (%) — mi hotel, descripcion: "Ocupación de mi hotel en el periodo filtrado (por omisión, los dos últimos meses con datos).", metricas: [ocupacion]}
+  hot_adr: {dataset: kpi_base_diaria, tipo: numero, titulo: ADR (EUR) — mi hotel, descripcion: Tarifa media diaria de mi hotel., metricas: [adr]}
+  hot_trevpar: {dataset: kpi_base_diaria, tipo: numero, titulo: TRevPAR (EUR), descripcion: Ingreso total por habitación disponible., metricas: [trevpar]}
+  hot_nps: {dataset: kpi_base_diaria, tipo: numero, titulo: NPS (puntos) — mi hotel, descripcion: NPS de mi hotel., metricas: [nps]}
+  hot_ocupacion_linea: {dataset: kpi_base_diaria, tipo: linea, titulo: Ocupación diaria (%), descripcion: Ocupación diaria de mi hotel., metricas: [ocupacion], grano: P1D, eje_y: [0, 1]}
+  hot_eur_linea: {dataset: kpi_base_diaria, tipo: linea, titulo: 'ADR, TRevPAR y GOPPAR mensuales (EUR)', descripcion: 'Tres KPI en euros (misma escala; GOPPAR solo con cierre).', metricas: [adr, trevpar, goppar], grano: P1M}
+  hot_incidencias_barras: {dataset: exp_incidencias, tipo: barras, titulo: 'Incidencias semanales por tipo (incidencias)', descripcion: 'Fuera de servicio, aspectos en rojo y días anómalos (barras apiladas).', metricas: [incidencias], por: [tipo_nombre], grano: P1W, apilado: true}
+  hot_aspectos_linea:
+    dataset: exp_aspectos_diario
+    tipo: linea
+    titulo: Sentimiento semanal de los 5 aspectos con más días en rojo (−1 a 1)
+    descripcion: >-
+      Polaridad media de las reseñas de los cinco aspectos que más días han estado en rojo en el
+      periodo (semáforo de O4); todos los aspectos, en la tabla de al lado.
+    metricas: [sentimiento]
+    por: [aspecto_nombre]
+    grano: P1W
+    series_max: 5
+    series_orden: dias_en_rojo
+    eje_y: [-1, 1]
+  hot_kpis_dia_tabla: {dataset: kpi_base_diaria, tipo: tabla, titulo: Mis KPI por día (tabla), descripcion: Vista de tabla diaria de los KPI de mi hotel., metricas: [ocupacion, adr, trevpar, nps, estancia_media], por: [fecha], grano: P1D}
+  hot_kpis_tabla: {dataset: kpi_base_diaria, tipo: tabla, titulo: Mis KPI por mes (tabla), descripcion: Vista de tabla mensual de los KPI de mi hotel (GOPPAR solo con cierre)., metricas: [ocupacion, adr, trevpar, goppar, nps, estancia_media], por: [fecha, hotel], grano: P1M}
+  hot_aspectos_tabla: {dataset: exp_aspectos_diario, tipo: tabla, titulo: Aspectos de las reseñas por semana (tabla), descripcion: Días en rojo y sentimiento por semana y aspecto., metricas: [dias_en_rojo, sentimiento], por: [fecha, aspecto_nombre], grano: P1W}
+  hot_incidencias_tabla: {dataset: exp_incidencias, tipo: tabla, titulo: 'Incidencias por semana, tipo y detalle (tabla)', descripcion: 'Vista de tabla de las incidencias.', metricas: [incidencias], por: [fecha, tipo_nombre, detalle], grano: P1W}
+  hot_periodo_tabla:
+    dataset: kpi_periodo
+    tipo: tabla
+    titulo: Repetición y días en rojo por mes (tabla)
+    descripcion: KPI de O4 que no se reagregan con sumas.
+    columnas: [periodo_id, ambito, kpi_nombre, valor_texto]
+    filtros: [{columna: tipo_periodo, op: '==', valor: mes}, {columna: kpi, op: IN, valor: [tasa_repeticion, dias_max_aspecto_en_rojo]}]
+    orden: [periodo_id]
+  hot_o4_tabla:
+    dataset: objetivo_logro
+    tipo: tabla
+    titulo: Mi objetivo O4 (experiencia del huésped)
+    descripcion: Índice de logro (0 a 1) y semáforo de O4 en mi hotel. No sigue el filtro de periodo (siempre el año evaluado).
+    columnas: [evaluacion_nombre, mes, indice, semaforo_nombre, guardarrailes_ok_si_no, kpis_sin_dato_texto]
+    filtros: [{columna: objetivo_id, op: '==', valor: O4}]
+  # --- Analista e ingeniería de datos (soporte, continuo) ----------------------------------------
+  dat_cargas_barras: {dataset: carga, tipo: barras, titulo: 'Cargas diarias por estado (cargas)', descripcion: 'Cargas registradas en meta.carga (correctas, con error o instantáneas) por día real de la carga.', metricas: [cargas], por: [estado_nombre], grano: P1D, apilado: true, periodo: false}
+  dat_cargas_dia_tabla: {dataset: carga, tipo: tabla, titulo: Cargas diarias por estado (tabla), descripcion: Vista de tabla de las cargas por día y estado., metricas: [cargas, filas_cargadas], por: [inicio, estado_nombre], grano: P1D, periodo: false, limite: 5000}
+  dat_cargas_tabla: {dataset: carga, tipo: tabla, titulo: 'Últimas cargas por fuente y tabla', descripcion: 'Cada carga con su fuente, tabla, estado y filas; la más reciente primero.', columnas: [inicio, fuente, tabla, estado_nombre, filas], orden: [-inicio], periodo: false}
+  dat_kpis_tabla:
+    dataset: kpi_periodo
+    tipo: tabla
+    titulo: Todos los KPI por año y ámbito
+    descripcion: Los 20 KPI de atlantida.yml (definición canónica) por año y ámbito, con su madurez; todos los años.
+    columnas: [periodo_id, ambito, kpi_nombre, valor_texto, completo_si_no]
+    filtros: [{columna: tipo_periodo, op: '==', valor: anio}]
+    orden: [periodo_id]
+    limite: 5000
+    periodo: false
+  dat_modelos_tabla: {dataset: modelo_ia, tipo: tabla, titulo: 'Fichas de los modelos de IA', descripcion: 'Modelo oficial, modo, si envía datos fuera y limitaciones.', columnas: [modelo, tarea, version, proveedor, modo, oficial_si_no, externo_si_no, limitaciones]}
+  dat_evaluacion_tabla: {dataset: evaluacion_modelo, tipo: tabla, titulo: 'Evaluación de los modelos de IA', descripcion: 'Métricas por tarea, modelo, conjunto y corte.', columnas: [tarea, modelo, conjunto, corte, metrica, valor, n], formatos: {valor: ',.3f'}, limite: 5000}
+
+paneles:
+  direccion:
+    titulo: Dirección general — objetivos y rentabilidad
+    slug: direccion
+    actor: direccion
+    descripcion: Estratégico, mensual. Índice de logro de los objetivos y su evolución.
+    filtro_hotel: kpi_base_diaria
+    filas: [[dir_revpar, dir_goppar, dir_nps], [dir_logro_tabla], [dir_logro_ytd, dir_logro_ytd_tabla], [dir_eur_linea, dir_ratios_linea], [dir_kpis_tabla], [dir_rgi_linea, dir_repeticion_linea], [dir_periodo_tabla]]
+  revenue:
+    titulo: Revenue manager — precio, demanda y competencia
+    slug: revenue
+    actor: revenue
+    descripcion: Táctico, diario. Precios, cupos, pickup y posición frente a la competencia. Abre con los dos últimos meses con datos.
+    filtro_hotel: kpi_base_diaria
+    periodo: {meses: 2, segun: kpi_base_diaria}
+    filas: [[rev_ocupacion, rev_adr, rev_revpar], [rev_ocupacion_linea, rev_kpis_tabla], [rev_pickup_linea, rev_detalle_tabla], [rev_indices_linea, rev_periodo_tabla], [rev_precios_linea, rev_precios_tabla], [rev_tipos_tabla], [rev_tarifas_linea, rev_tarifas_tabla], [rev_cancelacion_barras, rev_cancelacion_tabla], [rev_cupos_barras, rev_cupos_tabla], [rev_prevision_linea, rev_prevision_tabla]]
+  marketing:
+    titulo: Dirección de marketing — canales, campañas y clientes
+    slug: marketing
+    actor: marketing
+    descripcion: Táctico, semanal. Mezcla de canales, campañas y coste de adquisición.
+    filtro_hotel: kpi_base_diaria
+    filas: [[mkt_cuota, mkt_cac, mkt_nps], [mkt_mix_barras, mkt_mix_tabla], [mkt_captacion_linea, mkt_captacion_tabla], [mkt_ratios_linea, mkt_kpis_tabla], [mkt_repeticion_linea, mkt_periodo_tabla], [mkt_istac_barras, mkt_istac_tabla], [mkt_segmentos_tabla]]
+  dir_hotel:
+    titulo: Dirección de hotel — mi hotel hoy
+    slug: dir-hotel
+    actor: dir_hotel
+    descripcion: Operativo, diario. Ocupación, ingresos, incidencias y reseñas de tu hotel; solo ves tu hotel. Abre con los dos últimos meses con datos.
+    periodo: {meses: 2, segun: kpi_base_diaria}
+    filas:
+      - [hot_ocupacion, hot_adr, hot_trevpar, hot_nps]
+      - [hot_ocupacion_linea, hot_kpis_dia_tabla]
+      - [hot_eur_linea, hot_kpis_tabla]
+      - [hot_o4_tabla]
+      - [hot_aspectos_linea, hot_aspectos_tabla]
+      - [hot_incidencias_barras, hot_incidencias_tabla]
+      - [hot_periodo_tabla]
+  datos:
+    titulo: Datos — calidad, frescura, KPI e IA
+    slug: datos
+    actor: datos
+    descripcion: Soporte, continuo. Cargas, definición canónica de los KPI y modelos de IA.
+    filas: [[dat_cargas_barras, dat_cargas_dia_tabla], [dat_cargas_tabla], [dat_kpis_tabla], [dat_modelos_tabla], [dat_evaluacion_tabla]]
+
+# Alertas e informes de Superset (perfil informes: make informes; los correos se leen en Mailpit,
+# http://localhost:8025). Superset los ejecuta como su propietario y sin RLS: el propietario y el
+# destinatario son el usuario de su «actor» (nunca dir_hotel), y el gráfico debe estar en sus
+# paneles. Formatos: CSV o TEXT (sin navegador no hay PNG ni PDF). aplicar.py los identifica por
+# nombre y los reemplaza; uno que sale de aquí se desactiva, no se borra.
+informes:
+  - nombre: Seguimiento de la meta de O3 (cancelación OTA mensual por hotel)
+    tipo: alerta
+    actor: revenue
+    cron: "0 7 * * *"
+    descripcion: >-
+      Aviso de seguimiento por correo, sin acción: algún hotel supera en el último mes cerrado la
+      meta anual de O3. No es AL1 de atlantida.yml, que compara cada mes con el mismo mes del año
+      anterior (deterioro, con margen y muestra mínima) y lleva acción.
+    sql: "select max(valor) from marts_kpi.kpi_periodo where kpi = 'tasa_cancelacion_ota' and tipo_periodo = 'mes' and completo and ambito not in ('CADENA', '-1') and periodo_id = (select max(periodo_id) from marts_kpi.kpi_periodo where tipo_periodo = 'mes' and completo)"
+    operador: ">"
+    umbral: 0.18
+    grafico: rev_periodo_tabla
+  - nombre: KPI de dirección por hotel (semanal)
+    tipo: informe
+    actor: direccion
+    cron: "0 8 * * 1"
+    grafico: dir_kpis_tabla
+    formato: CSV

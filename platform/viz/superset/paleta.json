@@ -1,0 +1,27 @@
+{
+  "oceano": "#0b4f6c",
+  "arena": "#e9c46a",
+  "volcan": "#9b2226",
+  "laurisilva": "#2a9d8f",
+  "bruma": "#f4f1ea",
+  "tinta": "#1c2b33",
+  "categorica": [
+    "#2a78d6",
+    "#eb6834",
+    "#1baf7a",
+    "#eda100",
+    "#e87ba4",
+    "#4a3aa7"
+  ],
+  "_contraste": {
+    "nota": "Series validadas con validate_palette.js (skill dataviz). Claro (superficie real del tema, bruma #f4f1ea, que es el fondo de las figuras transparentes): todas las comprobaciones PASS (banda L, croma >= 0,10, CVD adyacente peor 9,1, visión normal peor 19,6); el contraste frente a la superficie queda por debajo de 3:1 en naranja (2,84), aqua (2,50), amarillo (1,92) y magenta (2,39), por lo que es obligatoria una codificación secundaria (leyenda, etiquetas directas o tabla), que book/scripts/graficos.py exige en las figuras de datos. Con --pairs all (cualquier par, no solo los vecinos) la serie de seis falla en los dos temas: como mucho cuatro series por eje. Oscuro (superficie #0f1c23): todas PASS (CVD peor 8,4, visión normal peor 19,3, contraste >= 3:1). Mismo orden de tonos en ambas: azul, naranja, aqua, amarillo, magenta, violeta. Las pruebas de tests/test_paleta.py repiten en Python las comprobaciones de croma y de visión normal."
+  },
+  "categorica_oscuro": [
+    "#3987e5",
+    "#d95926",
+    "#199e70",
+    "#c98500",
+    "#d55181",
+    "#9085e9"
+  ]
+}

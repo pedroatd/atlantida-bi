@@ -1,0 +1,228 @@
+# Generado por `atlantida-dbt generar` a partir de platform/definicion/atlantida.yml: no editar a mano.
+dataset:
+  esquema: marts_kpi
+  tabla: kpi_base_diaria
+metricas:
+- nombre: ocupacion
+  etiqueta: Ocupación
+  descripcion: Proporción de las habitaciones disponibles que se han vendido.
+  expresion: (1.0 * SUM(noches_vendidas) / nullif(SUM(habitaciones_disponibles), 0))
+  formato: .1%
+  unidad: ratio
+  sentido: subir
+- nombre: adr
+  etiqueta: ADR (tarifa media diaria)
+  descripcion: Ingreso medio por cada noche de habitación vendida.
+  expresion: (1.0 * SUM(ingreso_habitaciones) / nullif(SUM(noches_vendidas), 0))
+  formato: ',.2f'
+  unidad: eur
+  sentido: subir
+- nombre: revpar
+  etiqueta: RevPAR
+  descripcion: Ingreso de habitaciones por habitación disponible; combina ocupación y precio (RevPAR =
+    ocupación × ADR).
+  expresion: (1.0 * SUM(ingreso_habitaciones) / nullif(SUM(habitaciones_disponibles), 0))
+  formato: ',.2f'
+  unidad: eur
+  sentido: subir
+- nombre: trevpar
+  etiqueta: TRevPAR
+  descripcion: Ingreso total (habitaciones más restauración, spa y extras) por habitación disponible.
+  expresion: (1.0 * (SUM(ingreso_habitaciones) + SUM(ingreso_otros)) / nullif(SUM(habitaciones_disponibles),
+    0))
+  formato: ',.2f'
+  unidad: eur
+  sentido: subir
+- nombre: goppar
+  etiqueta: GOPPAR
+  descripcion: Beneficio operativo bruto (ingreso total menos costes operativos) por habitación disponible;
+    versión simplificada.
+  expresion: CASE WHEN BOOL_AND(con_costes) THEN (1.0 * ((SUM(ingreso_habitaciones) + SUM(ingreso_otros))
+    - SUM(costes_operativos)) / nullif(SUM(habitaciones_disponibles), 0)) END
+  formato: ',.2f'
+  unidad: eur
+  sentido: subir
+- nombre: cuota_directa
+  etiqueta: Cuota de venta directa
+  descripcion: Proporción de las noches vendidas (por fecha de estancia) que entran por el canal directo
+    (web y teléfono propios), sin intermediarios.
+  expresion: (1.0 * SUM(noches_vendidas_directo) / nullif(SUM(noches_vendidas), 0))
+  formato: .1%
+  unidad: ratio
+  sentido: subir
+- nombre: cuota_directa_captacion
+  etiqueta: Cuota directa de captación (corte anual)
+  descripcion: 'Proporción de las noches netas reservadas en el periodo (por fecha de creación de la reserva,
+    sin las canceladas) que entran por el canal directo. Reacciona a una campaña mientras dura, antes
+    que la cuota por fecha de estancia, que depende de cuándo se alojan los clientes. En Superset se calcula
+    con el corte de madurez del año: un año coincide con la cifra oficial; la serie mensual oficial está
+    en marts_kpi.kpi_periodo.'
+  expresion: (1.0 * SUM(noches_reservadas_directo) / nullif(SUM(noches_por_reserva), 0))
+  formato: .1%
+  unidad: ratio
+  sentido: subir
+- nombre: cac_reserva_neta
+  etiqueta: Coste de adquisición por reserva neta (corte anual)
+  descripcion: 'Lo que cuesta conseguir cada reserva que no se cancela, sumando comisiones de intermediarios
+    y gasto de marketing. En Superset se calcula con el corte de madurez del año: un año coincide con
+    la cifra oficial; la serie mensual oficial está en marts_kpi.kpi_periodo.'
+  expresion: CASE WHEN BOOL_AND(con_costes) THEN (1.0 * (SUM(comisiones) + SUM(coste_marketing_atribuido))
+    / nullif(SUM(reservas_netas), 0)) END
+  formato: ',.2f'
+  unidad: eur
+  sentido: bajar
+- nombre: tasa_cancelacion
+  etiqueta: Tasa de cancelación
+  descripcion: Proporción de las reservas con llegada en el periodo que se cancelaron (cohorte de llegada).
+    Al cierre del periodo todas esas reservas están resueltas, así que la tasa de un mes cerrado es madura
+    y comparable con la de cualquier otro; contada por fecha de creación, los meses recientes estarían
+    inmaduros (aún les faltarían cancelaciones).
+  expresion: (1.0 * SUM(reservas_canceladas_llegada) / nullif(SUM(reservas_llegada), 0))
+  formato: .1%
+  unidad: ratio
+  sentido: bajar
+- nombre: tasa_cancelacion_ota
+  etiqueta: Tasa de cancelación OTA
+  descripcion: Tasa de cancelación por cohorte de llegada restringida a las reservas que entran por agencias
+    de viajes en línea (OTA); como la general, es madura al cierre del periodo.
+  expresion: (1.0 * SUM(reservas_canceladas_llegada_ota) / nullif(SUM(reservas_llegada_ota), 0))
+  formato: .1%
+  unidad: ratio
+  sentido: bajar
+- nombre: ingreso_perdido_neto
+  etiqueta: Ingreso perdido neto por cancelación
+  descripcion: Proporción del ingreso de habitaciones reservado para las llegadas del periodo que se pierde
+    por cancelaciones, después de descontar lo que el hotel retiene y lo que recupera revendiendo las
+    noches liberadas. Se cuenta por cohorte de llegada y en proporción, para que no crezca solo porque
+    se vende más.
+  expresion: (1.0 * ((SUM(ingreso_cancelado) - SUM(penalizaciones_retenidas)) - SUM(ingreso_reventa))
+    / nullif(SUM(ingreso_reservado), 0))
+  formato: .1%
+  unidad: ratio
+  sentido: bajar
+- nombre: nps
+  etiqueta: NPS (Net Promoter Score)
+  descripcion: Porcentaje de promotores (recomendación 9–10) menos porcentaje de detractores (0–6) en
+    las reseñas; va de −100 a 100.
+  expresion: (1.0 * (100 * (SUM(promotores) - SUM(detractores))) / nullif(SUM(respuestas_recomendacion),
+    0))
+  formato: .1f
+  unidad: puntos
+  sentido: subir
+- nombre: lead_time_medio
+  etiqueta: Antelación media (lead time)
+  descripcion: Días que median de media entre la creación de la reserva y la llegada. Es un indicador
+    de diagnóstico, sin sentido de mejora fijo, porque más antelación da más visibilidad de la demanda,
+    pero una ventana de reserva larga se asocia a más riesgo de cancelación.
+  expresion: (1.0 * SUM(lead_time) / nullif(SUM(reservas_creadas), 0))
+  formato: .1f
+  unidad: dias
+  sentido: neutro
+- nombre: estancia_media
+  etiqueta: Estancia media (corte anual)
+  descripcion: 'Número medio de noches por reserva no cancelada, contado por fecha de creación de la reserva
+    (el ALOS clásico se cuenta por salidas del periodo). Es un indicador de diagnóstico, sin sentido de
+    mejora fijo; se interpreta junto con la ocupación y el ADR. En Superset se calcula con el corte de
+    madurez del año: un año coincide con la cifra oficial; la serie mensual oficial está en marts_kpi.kpi_periodo.'
+  expresion: (1.0 * SUM(noches_por_reserva) / nullif(SUM(reservas_netas), 0))
+  formato: .1f
+  unidad: dias
+  sentido: neutro
+fuera:
+  tasa_repeticion: 'recuento de huéspedes distintos: no se suma entre días ni hoteles; se muestra desde
+    marts_experiencia.exp_repeticion_mensual'
+  dias_max_aspecto_en_rojo: 'máximo de una racha de días en rojo: no se suma; se muestra desde marts_experiencia.exp_aspectos_diario'
+  pickup: 'ventana móvil de 7 días por fecha de corte: se muestra desde marts_revenue.rev_pickup'
+  mpi: 'media ponderada por el inventario de una cifra publicada por el compset: se reagregaría con sumas
+    si kpi_base_diaria guardara el producto valor × inventario, y no lo guarda; se muestra desde marts_revenue.mv_rendimiento_mensual
+    y rev_rendimiento_diario'
+  ari: 'media ponderada por el inventario de una cifra publicada por el compset: se reagregaría con sumas
+    si kpi_base_diaria guardara el producto valor × inventario, y no lo guarda; se muestra desde marts_revenue.mv_rendimiento_mensual
+    y rev_rendimiento_diario'
+  rgi: 'media ponderada por el inventario de una cifra publicada por el compset: se reagregaría con sumas
+    si kpi_base_diaria guardara el producto valor × inventario, y no lo guarda; se muestra desde marts_revenue.mv_rendimiento_mensual
+    y rev_rendimiento_diario'
+kpis:
+- nombre: ocupacion
+  etiqueta: Ocupación
+  unidad: ratio
+  decimales: 1
+- nombre: adr
+  etiqueta: ADR (tarifa media diaria)
+  unidad: eur
+  decimales: 2
+- nombre: revpar
+  etiqueta: RevPAR
+  unidad: eur
+  decimales: 2
+- nombre: trevpar
+  etiqueta: TRevPAR
+  unidad: eur
+  decimales: 2
+- nombre: goppar
+  etiqueta: GOPPAR
+  unidad: eur
+  decimales: 2
+- nombre: cuota_directa
+  etiqueta: Cuota de venta directa
+  unidad: ratio
+  decimales: 1
+- nombre: cuota_directa_captacion
+  etiqueta: Cuota directa de captación
+  unidad: ratio
+  decimales: 1
+- nombre: cac_reserva_neta
+  etiqueta: Coste de adquisición por reserva neta
+  unidad: eur
+  decimales: 2
+- nombre: tasa_cancelacion
+  etiqueta: Tasa de cancelación
+  unidad: ratio
+  decimales: 1
+- nombre: tasa_cancelacion_ota
+  etiqueta: Tasa de cancelación OTA
+  unidad: ratio
+  decimales: 1
+- nombre: ingreso_perdido_neto
+  etiqueta: Ingreso perdido neto por cancelación
+  unidad: ratio
+  decimales: 1
+- nombre: nps
+  etiqueta: NPS (Net Promoter Score)
+  unidad: puntos
+  decimales: 1
+- nombre: tasa_repeticion
+  etiqueta: Tasa de repetición
+  unidad: ratio
+  decimales: 1
+- nombre: dias_max_aspecto_en_rojo
+  etiqueta: Días máximos de un aspecto en rojo
+  unidad: dias
+  decimales: 0
+- nombre: lead_time_medio
+  etiqueta: Antelación media (lead time)
+  unidad: dias
+  decimales: 1
+- nombre: estancia_media
+  etiqueta: Estancia media
+  unidad: dias
+  decimales: 1
+- nombre: pickup
+  etiqueta: Pickup
+  unidad: conteo
+  decimales: 0
+- nombre: mpi
+  etiqueta: MPI (índice de penetración de mercado)
+  unidad: puntos
+  decimales: 1
+- nombre: ari
+  etiqueta: ARI (índice de tarifa media)
+  unidad: puntos
+  decimales: 1
+- nombre: rgi
+  etiqueta: RGI (índice de generación de ingresos)
+  unidad: puntos
+  decimales: 1
+separadores:
+  decimal: ','
+  miles: .

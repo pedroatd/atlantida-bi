@@ -62,6 +62,7 @@ services:
       ML_WRITER_PASSWORD: ${ML_WRITER_PASSWORD}
       BI_READER_PASSWORD: ${BI_READER_PASSWORD}
       ORQUESTADOR_PASSWORD: ${ORQUESTADOR_PASSWORD}
+      SUPERSET_METADATOS_PASSWORD: ${SUPERSET_METADATOS_PASSWORD}
     ports: ["127.0.0.1:${DWH_PORT:-5434}:5432"]
     command: ["postgres", "-c", "shared_buffers=512MB", "-c", "work_mem=64MB"]
     # dbt construye con 4 hilos y cada consulta paralela reserva memoria compartida (hash joins):
@@ -270,7 +271,107 @@ services:
       retries: 10
       start_period: 30s
 
+  # Superset (perfil lite): paneles por actor como código (platform/viz/superset; make superset
+  # los aplica). Metadatos en la base superset del servidor del DWH; el almacén lo lee con
+  # bi_reader (solo lectura, 60 s). Sin claves de escritura del almacén ni del PMS.
+  superset:
+    build:
+      context: ..
+      dockerfile: platform/viz/superset/Dockerfile
+      args: { REV: "${ATLANTIDA_REV:-desconocida}" }
+    image: ${IMAGEN_SUPERSET:-atlantida-superset:0.1.0}
+    pull_policy: never  # la construye make imagen (make up)
+    profiles: ["lite", "ai", "full"]
+    command: ["/app/atlantida/arrancar.sh"]
+    restart: unless-stopped
+    # Sin la contraseña de admin ni las de los usuarios (una por usuario, sin compartir): solo las
+    # recibe aplicar.py, en el entorno de su orden (scripts/aplicar_superset.sh, make superset).
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY}
+      SUPERSET_METADATOS_PASSWORD: ${SUPERSET_METADATOS_PASSWORD}
+      BI_READER_PASSWORD: ${BI_READER_PASSWORD}
+      DWH_DB: ${DWH_DB}
+      SUPERSET_DWH_HOST: dwh
+      SUPERSET_META_HOST: dwh
+      # Puerto publicado en el anfitrión: el enlace de los correos de informes (superset_config.py).
+      SUPERSET_PUERTO_PUBLICO: ${SUPERSET_PORT:-8088}
+    ports: ["127.0.0.1:${SUPERSET_PORT:-8088}:8088"]
+    # paneles.yml (y la capa semántica generada) de tu copia, de solo lectura: make superset aplica
+    # lo que acabas de editar sin reconstruir la imagen (aplicar.py lo prefiere al de la imagen).
+    volumes: ["./viz/superset:/app/atlantida/fuente:ro"]
+    # Medido a escala 1 (metadatos en PostgreSQL, 8 hilos): 262 MiB en reposo, 363 MiB navegando
+    # durante make pipeline y 1083 MiB en el peor caso (SQL Lab de 50 000 filas con su CSV, CSV
+    # completo de un gráfico y cuatro sesiones de navegador a la vez); límite = ese pico + 25 %.
+    mem_limit: 1408m
+    mem_reservation: 256m
+    depends_on: { dwh: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8088/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
 
+  # Perfil informes (make informes): alertas e informes de Superset. Celery (worker y beat, con la
+  # imagen de superset) y Redis como cola; Mailpit es el servidor de correo local: recibe todo y
+  # no reenvía nada (los correos se leen en http://localhost:8025). Redis no se publica.
+  redis:
+    image: redis:8.8.3-alpine@sha256:0b2b77d3ea5078274795e3177cdbdada8b96316684a38911d528534ed679b5ec
+    profiles: ["informes"]
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb"]
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+  mailpit:
+    image: axllent/mailpit:v1.31.4@sha256:b68349e3a014b90c5610bfb26b2ae36f3892d7b8cf25ee140c6c71c98d2fcf48
+    profiles: ["informes"]
+    restart: unless-stopped
+    ports: ["127.0.0.1:${MAILPIT_PORT:-8025}:8025"]
+    mem_limit: 128m
+  superset-worker:
+    image: ${IMAGEN_SUPERSET:-atlantida-superset:0.1.0}
+    pull_policy: never
+    profiles: ["informes"]
+    command: ["celery", "--app=superset.tasks.celery_app:app", "worker", "--pool=prefork", "--concurrency=1", "-O", "fair", "--pidfile=/tmp/celeryworker.pid"]
+    restart: unless-stopped
+    # Solo lo que Celery necesita: ni la contraseña de admin ni las de los usuarios, ni la de
+    # bi_reader (la conexión del almacén va cifrada en los metadatos con SUPERSET_SECRET_KEY).
+    environment: &entorno-superset-celery
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY}
+      SUPERSET_METADATOS_PASSWORD: ${SUPERSET_METADATOS_PASSWORD}
+      SUPERSET_META_HOST: dwh
+      SUPERSET_DWH_HOST: dwh
+      DWH_DB: ${DWH_DB}
+      SUPERSET_PUERTO_PUBLICO: ${SUPERSET_PORT:-8088}
+    mem_limit: 768m
+    # La imagen hereda la comprobación HTTP de superset (/health), que en Celery no hay: vale el
+    # proceso de su pidfile vivo.
+    healthcheck:
+      test: ["CMD-SHELL", "kill -0 $$(cat /tmp/celeryworker.pid)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    depends_on: { redis: { condition: service_healthy }, mailpit: { condition: service_started }, superset: { condition: service_healthy } }
+  superset-beat:
+    image: ${IMAGEN_SUPERSET:-atlantida-superset:0.1.0}
+    pull_policy: never
+    profiles: ["informes"]
+    command: ["celery", "--app=superset.tasks.celery_app:app", "beat", "--pidfile", "/tmp/celerybeat.pid", "--schedule", "/tmp/celerybeat-schedule"]
+    restart: unless-stopped
+    environment: *entorno-superset-celery
+    mem_limit: 384m  # ~220 MiB en reposo (medido)
+    healthcheck:
+      test: ["CMD-SHELL", "kill -0 $$(cat /tmp/celerybeat.pid)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    depends_on: { redis: { condition: service_healthy }, superset: { condition: service_healthy } }
 
 
 volumes:

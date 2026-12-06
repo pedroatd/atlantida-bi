@@ -1,0 +1,4 @@
+# Nunca a git: la conexión (si copias aquí un .env) y el entorno de Python.
+.env
+.venv/
+__pycache__/

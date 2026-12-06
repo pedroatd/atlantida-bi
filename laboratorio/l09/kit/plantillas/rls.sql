@@ -1,0 +1,52 @@
+-- Seguridad a nivel de fila (RLS) en la base de tu proyecto (laboratorio L9). Cópialo a rls.sql,
+-- junto a l9.yml, y completa cada «-- COMPLETA:» (borra la marca cuando lo hagas). Compruébalo
+-- con make rls, que lo aplica dos veces dentro de una transacción que siempre se revierte
+-- (BEGIN … ROLLBACK) y mira qué ve cada rol: no queda nada en tu base. Para probarlo a mano, en
+-- psql, dentro de begin; … rollback;.
+--
+-- Solo se admiten estas sentencias (las mismas que en la parte guiada): CREATE ROLE, GRANT,
+-- REVOKE, ALTER TABLE … ENABLE ROW LEVEL SECURITY (o FORCE ROW LEVEL SECURITY), CREATE POLICY,
+-- ALTER POLICY, DROP POLICY IF EXISTS, COMMENT ON y DO, este último solo para crear un rol si no
+-- existe: un DO por rol (o un IF por rol en el mismo DO), con la forma del ejemplo, sin bucles.
+-- Un GRANT, solo de USAGE en un esquema o SELECT en tablas, y solo a los roles de l9.yml (roles
+-- y lector). Nada de COMMIT, SET ROLE, EXECUTE ni órdenes de psql (\i y las demás). Lo que no se
+-- admite se rechaza con su línea, sin ejecutar nada.
+--
+-- Lo que se comprueba, con lo que declaras en «rls» de l9.yml:
+--   - cada tabla de «tablas» existe, no es una vista y eres su dueño; puedes crear los roles que
+--     faltan (CREATEROLE); el valor de cada rol está en la dimensión;
+--   - ningún rol de «roles» puede leer otra tabla con la columna de la dimensión ni una vista
+--     sobre tus tablas: una vista sin security_invoker = true se ejecuta como su dueño y muestra
+--     todas las filas a quien la lee;
+--   - cada rol de «roles» existe, sin BYPASSRLS, y en cada tabla ve las filas de su valor, todas
+--     y solo esas (en las tablas sin la columna, por su clave en la dimensión: «via»);
+--   - el lector de tu herramienta y el dueño de cada tabla lo siguen viendo todo, y cada otro rol
+--     que ya leía una tabla (míralo con \dp en psql) sigue viendo lo que veía;
+--   - las columnas de l9.yml existen en sus tablas, y el lector existe (o lo crea este fichero);
+--   - que se puede aplicar dos veces sin error (idempotente).
+--
+-- Ejemplos de forma de «Huerta Común» (un proyecto inventado, con parcelas, socios, riegos y
+-- cosechas), separada por barrio:
+--   DO $$
+--   BEGIN
+--     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'huerta_norte') THEN
+--       CREATE ROLE huerta_norte NOLOGIN;
+--     END IF;
+--   END
+--   $$;
+--   ALTER TABLE marts.fct_cosecha ENABLE ROW LEVEL SECURITY;
+--   DROP POLICY IF EXISTS cosecha_norte ON marts.fct_cosecha;
+--   CREATE POLICY cosecha_norte ON marts.fct_cosecha FOR SELECT TO huerta_norte
+--     USING (barrio = 'Norte');
+-- Y en una tabla sin el barrio (marts.fct_riego), la política lo busca en la dimensión:
+--     USING (parcela_sk IN (SELECT parcela_sk FROM marts.dim_parcela WHERE barrio = 'Norte'))
+
+-- 1. Los roles de «roles» y, si aún no existe, el del lector: idempotentes.
+-- COMPLETA: los roles
+
+-- 2. Lo que puede leer cada rol: USAGE en los esquemas y SELECT en las tablas.
+-- COMPLETA: los GRANT
+
+-- 3. Cada tabla de «tablas»: la seguridad por filas y sus políticas (una por rol y la del
+--    lector, que lo ve todo).
+-- COMPLETA: la seguridad por filas y las políticas de cada tabla

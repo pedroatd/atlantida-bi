@@ -1,0 +1,18 @@
+# Entorno del kit del laboratorio L9: lo crea `uv` la primera vez que ejecutas `make comprobar`.
+[project]
+name = "l09-kit"
+version = "0.1.0"
+description = "Kit del cuadro de mando de tu proyecto: panel, seguridad a nivel de fila y alerta (laboratorio L9)"
+requires-python = "==3.12.*"
+dependencies = [
+    "psycopg[binary]==3.3.6",
+    "pyyaml==6.0.3",
+]
+
+[tool.uv]
+package = false
+# Mismas versiones que el repositorio del libro (dependencias indirectas de psycopg).
+constraint-dependencies = [
+    "typing-extensions==4.16.0",
+    "tzdata==2026.5",
+]
