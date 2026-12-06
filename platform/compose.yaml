@@ -91,6 +91,24 @@ services:
     restart: "no"
     depends_on: { pms-db: { condition: service_healthy } }
 
+  # Rol del reverse ETL (idempotente; ver db/pms-reverse/rol_reverse.sh). Lo ejecutan make up,
+  # make seed y make reseed, después de la siembra (las tablas las crea el simulador), y make
+  # pms-practicas en tu PMS de prácticas (PMS_REVERSE_DB solo en esa receta, nunca en .env).
+  pms-reverse-rol:
+    image: postgres:18.6
+    profiles: ["roles"]
+    user: postgres
+    entrypoint: ["/bin/sh", "/rol/rol_reverse.sh"]
+    environment:
+      PGHOST: pms-db
+      PGDATABASE: ${PMS_REVERSE_DB:-${PMS_DB}}
+      PGUSER: ${PMS_USER}
+      PGPASSWORD: ${PMS_PASSWORD}
+      PMS_REVERSE_USER: ${PMS_REVERSE_USER:-}
+      PMS_REVERSE_PASSWORD: ${PMS_REVERSE_PASSWORD:-}
+    volumes: ["./db/pms-reverse:/rol:ro"]
+    restart: "no"
+    depends_on: { pms-db: { condition: service_healthy } }
 
 
   # Cargas (dlt) y almacén (dbt, MetricFlow): orden única (make el, make dbt, make pipeline,
@@ -130,6 +148,13 @@ services:
       RS_REINTENTOS: ${RS_REINTENTOS:-4}
       RS_TARIFAS_DESDE: ${RS_TARIFAS_DESDE:-}
       MOTOR_EL: ${MOTOR_EL:-dlt}
+      # Reverse ETL (make accion): rol del PMS que solo escribe guest_flag y rate_restriction.
+      PMS_REVERSE_USER: ${PMS_REVERSE_USER:-}
+      PMS_REVERSE_PASSWORD: ${PMS_REVERSE_PASSWORD:-}
+      # Con ORIGEN_PMS=api, la base de tu PMS de prácticas (make pms-practicas).
+      PMS_PRACTICAS_DB: ${PMS_PRACTICAS_DB:-pms_practicas}
+      ACCION_MAX_FILAS: ${ACCION_MAX_FILAS:-20000}
+      ALERTAS_SIN_MUESTRA_MINIMA: ${ALERTAS_SIN_MUESTRA_MINIMA:-0}
       ML_WRITER_PASSWORD: ${ML_WRITER_PASSWORD}
       # IA (capítulo 17): sin LLM_PROVIDER, Ollama si responde (perfil ai) y si no, modo clásico.
       # La API externa solo con LLM_PROVIDER=openai|anthropic fijado expresamente.
@@ -195,6 +220,14 @@ services:
       IA_LLM_MAX_EVALUACION: ${IA_LLM_MAX_EVALUACION:-150}
       IA_LLM_MAX_SEGUNDOS: ${IA_LLM_MAX_SEGUNDOS:-300}
       IA_MODELOS_DIR: /datos/modelos
+      # Cierre del ciclo (sensor alertas_kpi y job accion_pms): escribe en el PMS solo con
+      # ACCION_ESCRIBIR_EN_PMS=1 (por omisión simula). Con ORIGEN_PMS=api, en tu PMS de prácticas.
+      PMS_REVERSE_USER: ${PMS_REVERSE_USER:-}
+      PMS_REVERSE_PASSWORD: ${PMS_REVERSE_PASSWORD:-}
+      PMS_PRACTICAS_DB: ${PMS_PRACTICAS_DB:-pms_practicas}
+      ACCION_MAX_FILAS: ${ACCION_MAX_FILAS:-20000}
+      ACCION_ESCRIBIR_EN_PMS: ${ACCION_ESCRIBIR_EN_PMS:-0}
+      ALERTAS_SIN_MUESTRA_MINIMA: ${ALERTAS_SIN_MUESTRA_MINIMA:-0}
     volumes:
       - dagster-datos:/opt/dagster/datos
       - lakehouse:/datos/lakehouse

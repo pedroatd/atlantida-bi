@@ -55,6 +55,7 @@ Recorrido:
   - `ia`: los activos de inteligencia artificial (ver «Inteligencia artificial»).
   - `gobierno`: el diccionario, los propietarios y las versiones de los KPI en `meta` (ver «Gobierno»).
   - `lakehouse`: la copia de los marts en Parquet y DuckDB (ver «Lakehouse»).
+  - `accion`: el impacto de las acciones (ver «Cierre del ciclo: alertas y acciones»).
 - **Lineage**: el linaje completo, desde el PMS. Pulsa un asset para ver de quién depende y quién depende de él.
 - **Runs**: cada corrida, con su registro paso a paso y su duración.
 - **Automation**: planificaciones y sensor, con su estado.
@@ -187,6 +188,24 @@ docker compose -f platform/compose.yaml exec dagster-codigo dagster schedule sta
 Sin `-w` (por ejemplo, con `-m atlantida_orq.definiciones`) la orden responde «Started», pero guarda el estado en otra
 ubicación de código: en **Automation** sigue detenido y no se lanza nada.
 
+### Cierre del ciclo: alertas y acciones
+
+El sensor `alertas_kpi` vigila que `pipeline_diario` o `cierre_mensual` terminen bien y entonces pide el job
+`accion_pms`: evalúa las alertas de `atlantida.yml`, las registra en `meta.alerta` y aplica su acción de *reverse ETL*
+en tu PMS local (lo mismo que `make accion`). Por omisión **simula**: solo escribe en el PMS con
+`ACCION_ESCRIBIR_EN_PMS=1` en `platform/.env` (o lanzando `accion_pms` desde el Launchpad con `escribir: true`). Dagster recibe la variable al crear `dagster-codigo`: si la cambias, ejecuta `make up`. El
+impacto de las acciones (`meta/accion_evaluacion`, grupo `accion`) se mide en `cierre_mensual` (o con `make impacto`).
+Un lote por encima de `ACCION_MAX_FILAS`, o un PMS que no responde a tiempo, no detiene el job: ese lote se salta,
+queda en `meta.alerta` con estado `saltada` y su motivo (columna `detalle`), y el registro de la corrida lo avisa («Acción saltada»). La guía
+completa del ciclo (alertas, *reverse ETL*, impacto y sus límites) está en [`platform/accion/README.md`](../accion/README.md).
+
+El sensor también arranca detenido y es independiente del reloj simulado y de las planificaciones: activarlo no
+detiene nada, y activar uno de ellos no lo detiene a él (`make orquestar-parar` sí).
+
+```bash
+make orquestar-activar QUE=alertas          # el sensor de alertas
+make orquestar-parar QUE=alertas            # solo el sensor de alertas (lo demás sigue igual)
+```
 
 ## Entornos dev y prod
 
@@ -357,3 +376,7 @@ instrucciones (`make openmetadata-instalar`, crear el token y `make openmetadata
 | `SalCambiada` | La sal de los seudónimos de `.env` ya no coincide con la usada. Mira la sección de la sal en `platform/dbt/README.md`. |
 | El sensor dice que el PMS aún no publica su reloj | El PMS del que cargas aún no tiene datos: si cargas de la API del profesor, espera a que los publique. |
 | Los checks de frescura fallan en un entorno recién creado | Aún no se ha ejecutado ninguna carga: materializa `pipeline_diario` o ejecuta `make pipeline`. |
+
+| Síntoma | Qué hacer |
+|---|---|
+| «Acción saltada» en una corrida de `accion_pms` | Un lote superaba `ACCION_MAX_FILAS` o el PMS no respondió a tiempo: el resto del ciclo siguió. Mira el motivo en `meta.alerta` (columna `detalle`) y en `platform/accion/README.md`. |

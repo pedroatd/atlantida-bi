@@ -58,6 +58,11 @@ CHECKS += CHECKS_GOBIERNO
 from .assets_lakehouse import lakehouse  # noqa: E402
 
 ASSETS.append(lakehouse)
+from .assets_accion import accion_evaluacion, accion_pms, alertas_kpi  # noqa: E402
+
+ASSETS.append(accion_evaluacion)
+JOBS.append(accion_pms)
+SENSORES.append(alertas_kpi)
 
 
 def _sin_productor(assets: list) -> list[dg.AssetSpec]:

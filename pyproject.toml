@@ -14,6 +14,7 @@ dev = [
   "atlantida-dbt",
   "atlantida-orq",
   "atlantida-ia",
+  "atlantida-accion",
   "atlantida-dash",
   "playwright==1.63.0",
   "sqlfluff==4.4.0",
@@ -30,6 +31,7 @@ members = [
   "platform/dbt",
   "platform/orchestration",
   "platform/ai",
+  "platform/accion",
   "platform/viz/dash",
 ]
 
@@ -40,6 +42,7 @@ atlantida-el = { workspace = true }
 atlantida-dbt = { workspace = true }
 atlantida-orq = { workspace = true }
 atlantida-ia = { workspace = true }
+atlantida-accion = { workspace = true }
 atlantida-dash = { workspace = true }
 
 [tool.ruff]
@@ -60,6 +63,7 @@ select = ["E", "F", "I", "UP", "B"]
 "platform/dbt/tests/*.py" = ["E501"]
 "platform/orchestration/tests/*.py" = ["E501"]
 "platform/ai/tests/*.py" = ["E501"]
+"platform/accion/tests/*.py" = ["E501"]
 "platform/viz/dash/tests/*.py" = ["E501"]
 "platform/viz/superset/tests/*.py" = ["E501"]
 
@@ -72,6 +76,7 @@ testpaths = [
   "platform/dbt/tests",
   "platform/orchestration/tests",
   "platform/ai/tests",
+  "platform/accion/tests",
   "platform/viz/dash/tests",
   "platform/viz/superset/tests",
 ]

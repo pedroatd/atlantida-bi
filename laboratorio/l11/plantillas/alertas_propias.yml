@@ -1,0 +1,59 @@
+# Tu regla de alerta propia del laboratorio L11 (Paso 3; ejercicio 5 del capítulo 18). Cópiala a
+# platform/accion/alertas_propias.yml (al lado de README.md; atlantida.yml no se toca: así no
+# choca al actualizar de etapa) y sustituye cada COMPLETA. Se suma a las reglas de atlantida.yml
+# con el mismo esquema (la sección alertas de platform/definicion/README.md; léela antes):
+# - id: AL<número>, que no esté ya en atlantida.yml;
+# - tipo: deterioro (el KPI empeora más de «margen» frente al mismo mes del año anterior) o
+#   umbral (con «umbral» en vez de «margen»);
+# - kpi: el id de un KPI mensual de atlantida.yml que aún no tenga ninguna alerta (elígelo tú:
+#   esta plantilla no sugiere ninguno);
+# - ambito: hotel (cada hotel por separado) o cadena; periodo: mes; sentido: por_encima o
+#   por_debajo (hacia dónde empeora tu KPI);
+# - muestra_minima: una métrica base de ese KPI (su lista metricas en atlantida.yml) y el mínimo
+#   de unidades en el mes y en su referencia para que la regla pueda saltar;
+# - destinatario: un actor de atlantida.yml que consulte ese KPI;
+# - accion: una acción de atlantida.yml con mecanismo reverse_etl, o null si la regla solo
+#   avisa. El lote del Paso 4 no sale de esta regla: sale del disparo de ejercicio de A1
+#   (make -C platform accion-ejercicio), salte tu regla o no.
+# Encima de la regla, en un comentario, justifica el margen (o el umbral) por lo que cuesta cada
+# error: una falsa alarma (alguien actúa sin motivo) frente a un aviso perdido (nadie se entera a
+# tiempo). Nunca para que la regla salte: lo que diga su historial es un dato para tu nota.
+# Un valor que empieza por un operador (>, <, =, -, *, &, !, %, @) o que lleva «: » va entre
+# comillas.
+#
+# Compruébala con
+#   make -C platform l11-comprobar PIEZA=alerta
+# y mira cuántas veces saltaría (solo «salta en k de n», sin meses ni hoteles) con
+#   make -C platform alertas-historial REGLA=<tu id>
+#
+# Ejemplo de forma de «Huerta Común» (un proyecto inventado: parcelas, socios, riegos y
+# cosechas; su KPI, su métrica y su actor no existen en Atlántida, así que no vale aquí):
+#   alertas:
+#     # Una falsa alarma cuesta media mañana de la técnica en la parcela; un aviso perdido, la
+#     # cosecha de un mes mermada. Las dos cuestan parecido: un margen de 3 puntos, el doble de
+#     # lo que la merma varía de un año a otro en una parcela sana.
+#     - id: AL9
+#       nombre: Merma de la cosecha de una parcela que empeora frente al mismo mes del año anterior
+#       tipo: deterioro
+#       kpi: merma
+#       ambito: hotel
+#       periodo: mes
+#       sentido: por_encima
+#       margen: 0.03
+#       muestra_minima: {metrica: cajas, minimo: 40}
+#       destinatario: coordinacion
+#       accion: null
+alertas:
+  # Justifica aquí el margen (COMPLETA): qué cuesta una falsa alarma y qué cuesta un aviso
+  # perdido con este KPI, y por qué este margen equilibra los dos.
+  - id: COMPLETA
+    nombre: COMPLETA
+    tipo: COMPLETA
+    kpi: COMPLETA
+    ambito: COMPLETA
+    periodo: COMPLETA
+    sentido: COMPLETA
+    margen: COMPLETA
+    muestra_minima: {metrica: COMPLETA, minimo: COMPLETA}
+    destinatario: COMPLETA
+    accion: COMPLETA

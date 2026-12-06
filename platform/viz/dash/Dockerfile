@@ -16,6 +16,7 @@ COPY platform/el/pyproject.toml platform/el/README.md platform/el/
 COPY platform/dbt/pyproject.toml platform/dbt/README.md platform/dbt/
 COPY platform/orchestration/pyproject.toml platform/orchestration/README.md platform/orchestration/
 COPY platform/ai/pyproject.toml platform/ai/README.md platform/ai/
+COPY platform/accion/pyproject.toml platform/accion/README.md platform/accion/
 COPY platform/viz/dash/pyproject.toml platform/viz/dash/README.md platform/viz/dash/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --package atlantida-dash --no-editable --no-install-workspace

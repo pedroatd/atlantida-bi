@@ -3,6 +3,8 @@
 # unidad y una descripción (texto alternativo); cada panel, su vista de tabla. Colores: solo la
 # paleta «atlantida» (paleta.json, la del libro). Sin doble eje ni tartas. Las direcciones de hotel
 # solo ven su hotel (RLS sobre la columna «hotel» o «ambito» de cada dataset).
+# Con «con_cadena: true», también las filas de la cadena (CADENA): las alertas de la cadena van a
+# todos los hoteles.
 # Periodo: los gráficos siguen el filtro de periodo del panel salvo «periodo: false» (obligatorio en
 # los datasets con «reloj: real» —hora real de la plataforma— o «reloj: prevision» —fechas
 # futuras—, y en las tablas que comparan años). Un gráfico fuera de un filtro de su panel lo dice
@@ -275,6 +277,42 @@ datasets:
       filas_cargadas: {expresion: SUM(filas), etiqueta: Filas cargadas, formato: ',d', descripcion: Filas nuevas o cambiadas.}
   modelo_ia: {esquema: meta, tabla: modelo_ia, descripcion: Fichas de los modelos de IA., si_no: [oficial, externo]}
   evaluacion_modelo: {esquema: ml, tabla: evaluacion_modelo, descripcion: Métricas de evaluación de los modelos de IA.}
+  alerta:
+    esquema: meta
+    tabla: alerta
+    kpi_formateado: {kpi: kpi, valores: {valor: Valor, umbral: Umbral}}
+    valores: [estado, destinatario]
+    # las direcciones de hotel ven las de su hotel y las de la cadena (AL2 va a todas)
+    hotel: ambito
+    con_cadena: true
+    filas_por_hotel: opcional  # un hotel puede no tener alertas
+    tiempo: emitida_en
+    reloj: real  # hora real de la plataforma, no la simulada
+    tipo_tiempo: TIMESTAMP WITH TIME ZONE
+    metricas:
+      alertas: {expresion: COUNT(*), etiqueta: Alertas, formato: ',d', descripcion: Alertas emitidas.}
+  accion_pms:
+    esquema: meta
+    tabla: accion_pms
+    valores: [operacion]
+    tiempo: escrita_en
+    reloj: real  # hora real de la plataforma, no la simulada
+    tipo_tiempo: TIMESTAMP WITH TIME ZONE
+    metricas:
+      filas_pms: {expresion: COUNT(*), etiqueta: Filas en el PMS, formato: ',d', descripcion: 'Filas escritas, cerradas o borradas por el reverse ETL.'}
+    # Los lotes del disparo de ejercicio del laboratorio L11 (EJERCICIO-…) no son acciones: sus
+    # gráficos los filtran con esta columna.
+    calculadas:
+      ejercicio: {expresion: "CASE WHEN starts_with(lote, 'EJERCICIO-') THEN 'sí' ELSE 'no' END", etiqueta: Lote de ejercicio, muestra: lote}
+  accion_evaluacion_panel:
+    esquema: meta
+    tabla: accion_evaluacion_panel
+    descripcion: Impacto de las acciones de atlantida.yml con lo que hace creíble la medición (ventanas, grupos, tendencia previa, error placebo, solapes).
+    kpi_formateado: {kpi: kpi, valores: {}}
+    si_no: [cumple, concluyente]
+    valores: [papel, metodo, estado]
+    calculadas:
+      por_que: {expresion: "COALESCE(motivo, sin_conclusion, '—')", etiqueta: Por qué no hay conclusión, muestra: motivo}
 
 graficos:
   # --- Dirección general (estratégico, mensual) -------------------------------------------------
@@ -479,6 +517,17 @@ graficos:
     descripcion: Índice de logro (0 a 1) y semáforo de O4 en mi hotel. No sigue el filtro de periodo (siempre el año evaluado).
     columnas: [evaluacion_nombre, mes, indice, semaforo_nombre, guardarrailes_ok_si_no, kpis_sin_dato_texto]
     filtros: [{columna: objetivo_id, op: '==', valor: O4}]
+  hot_alertas_tabla:
+    dataset: alerta
+    tipo: tabla
+    titulo: Alertas de mi hotel y de la cadena
+    descripcion: >-
+      Alertas de atlantida.yml sobre mi hotel y sobre la cadena (las de la cadena van a todas las
+      direcciones de hotel), con qué se comparó, la acción y lo que se hizo. No sigue el filtro de
+      periodo (fecha real del aviso; el periodo del KPI está en la tabla).
+    columnas: [periodo_id, alerta_id, kpi_nombre, ambito, valor_texto, umbral_texto, contexto, accion_id, estado_nombre, detalle]
+    orden: [-periodo_id]
+    periodo: false
   # --- Analista e ingeniería de datos (soporte, continuo) ----------------------------------------
   dat_cargas_barras: {dataset: carga, tipo: barras, titulo: 'Cargas diarias por estado (cargas)', descripcion: 'Cargas registradas en meta.carga (correctas, con error o instantáneas) por día real de la carga.', metricas: [cargas], por: [estado_nombre], grano: P1D, apilado: true, periodo: false}
   dat_cargas_dia_tabla: {dataset: carga, tipo: tabla, titulo: Cargas diarias por estado (tabla), descripcion: Vista de tabla de las cargas por día y estado., metricas: [cargas, filas_cargadas], por: [inicio, estado_nombre], grano: P1D, periodo: false, limite: 5000}
@@ -495,6 +544,34 @@ graficos:
     periodo: false
   dat_modelos_tabla: {dataset: modelo_ia, tipo: tabla, titulo: 'Fichas de los modelos de IA', descripcion: 'Modelo oficial, modo, si envía datos fuera y limitaciones.', columnas: [modelo, tarea, version, proveedor, modo, oficial_si_no, externo_si_no, limitaciones]}
   dat_evaluacion_tabla: {dataset: evaluacion_modelo, tipo: tabla, titulo: 'Evaluación de los modelos de IA', descripcion: 'Métricas por tarea, modelo, conjunto y corte.', columnas: [tarea, modelo, conjunto, corte, metrica, valor, n], formatos: {valor: ',.3f'}, limite: 5000}
+  # --- Acciones e impacto (cierre del ciclo; dirección, revenue, marketing y datos) ---------------
+  acc_alertas_barras: {dataset: alerta, tipo: barras, titulo: Alertas por periodo del KPI y regla (alertas), descripcion: 'Alertas del ciclo (las reglas de atlantida.yml y las propias de alertas_propias.yml) registradas en meta.alerta, por el mes del KPI que se evaluó (no el día en que se emitió). No sigue el filtro de periodo (todas las alertas).', eje: periodo_id, metricas: [alertas], por: [alerta_id], apilado: true, periodo: false}
+  acc_alertas_resumen: {dataset: alerta, tipo: tabla, titulo: 'Alertas por periodo del KPI, regla y estado (tabla)', descripcion: 'Vista de tabla de las alertas y lo que se hizo con ellas. No sigue el filtro de periodo (todas las alertas).', metricas: [alertas], por: [periodo_id, alerta_id, estado_nombre], periodo: false}
+  acc_alertas_tabla: {dataset: alerta, tipo: tabla, titulo: 'Alertas emitidas', descripcion: 'Cada alerta con su valor, umbral, con qué se comparó, destinatario y acción; la más reciente primero. No sigue el filtro de periodo (todas las alertas).', columnas: [alerta_id, kpi_nombre, ambito, periodo_id, valor_texto, umbral_texto, contexto, accion_id, destinatario_nombre, estado_nombre, detalle], orden: [-periodo_id], periodo: false}
+  acc_pms_tabla: {dataset: accion_pms, tipo: tabla, titulo: 'Lotes escritos en el PMS (reverse ETL)', descripcion: 'Filas insertadas, cerradas o borradas por lote (sin los lotes del disparo de ejercicio).', metricas: [filas_pms], por: [lote, accion_id, tabla, operacion_nombre], filtros: [{columna: ejercicio, op: '==', valor: 'no'}], periodo: false}
+  acc_impacto_tabla:
+    dataset: accion_evaluacion_panel
+    tipo: tabla
+    titulo: Impacto de las acciones
+    descripcion: >-
+      Efecto estimado con el método de atlantida.yml, con la unidad de su comparación (p. p., %,
+      días, puntos o €), la meta, si se cumple, si es concluyente (el efecto supera el doble de
+      la tendencia previa y del error placebo) y, si no hay conclusión, por qué. Cómo se midió,
+      en la tabla siguiente.
+    columnas: [accion_id, kpi_nombre, papel_nombre, metodo_nombre, efecto_texto, meta_texto, cumple_si_no, concluyente_si_no, por_que, estado_nombre]
+    orden: [accion_id]
+  acc_metodo_tabla:
+    dataset: accion_evaluacion_panel
+    tipo: tabla
+    titulo: Cómo se midió el impacto (ventanas, grupos y diagnóstico)
+    descripcion: >-
+      Para cada acción y KPI: la ventana evaluada y la del año anterior, los grupos comparados,
+      la tendencia previa (con grupos de hoteles, el mismo estimador entre los dos años
+      anteriores; con grupos de huéspedes, la comprobación previa: la misma diferencia entre los
+      mismos grupos un año antes), el error placebo y cuántos placebos lo estiman, las otras
+      acciones que pueden mezclarse con el efecto y los avisos del método.
+    columnas: [accion_id, kpi_nombre, ventana, ventana_antes, grupos, tendencia_previa_texto, error_placebo_texto, n_placebos, solapes, avisos]
+    orden: [accion_id]
 
 paneles:
   direccion:
@@ -527,6 +604,7 @@ paneles:
     periodo: {meses: 2, segun: kpi_base_diaria}
     filas:
       - [hot_ocupacion, hot_adr, hot_trevpar, hot_nps]
+      - [hot_alertas_tabla]
       - [hot_ocupacion_linea, hot_kpis_dia_tabla]
       - [hot_eur_linea, hot_kpis_tabla]
       - [hot_o4_tabla]
@@ -539,6 +617,13 @@ paneles:
     actor: datos
     descripcion: Soporte, continuo. Cargas, definición canónica de los KPI y modelos de IA.
     filas: [[dat_cargas_barras, dat_cargas_dia_tabla], [dat_cargas_tabla], [dat_kpis_tabla], [dat_modelos_tabla], [dat_evaluacion_tabla]]
+  acciones:
+    titulo: Acciones e impacto — cierre del ciclo
+    slug: acciones
+    actor: direccion
+    tambien: [revenue, marketing, datos]
+    descripcion: Alertas sobre los KPI, acciones escritas en el PMS y su impacto medido.
+    filas: [[acc_alertas_barras, acc_alertas_resumen], [acc_alertas_tabla], [acc_pms_tabla], [acc_impacto_tabla], [acc_metodo_tabla]]
 
 # Alertas e informes de Superset (perfil informes: make informes; los correos se leen en Mailpit,
 # http://localhost:8025). Superset los ejecuta como su propietario y sin RLS: el propietario y el

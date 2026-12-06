@@ -1,0 +1,7 @@
+# Nunca a git: la conexión (si copias aquí un .env), el entorno de Python y lo que escriben make
+# alerta, make accion y make impacto (salida/, con resultados de tus datos y tu destino de
+# prácticas, salida/destino.sqlite).
+.env
+.venv/
+__pycache__/
+salida/

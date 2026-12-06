@@ -58,5 +58,12 @@ ningún kit: la construyes tú.
   dirección; y tu nota con el actor, el supuesto y la idea principal del informe.
 
 
+- [`l11/kit/`](l11/kit/README.md), **L11 · Cierre del ciclo**: en tu proyecto, con las mismas
+  piezas que la parte guiada, tu regla de alerta en cada mes cerrado y su fatiga; el lote de tu
+  acción, escrito y revertido en un destino de prácticas dentro del kit; y el impacto de tu
+  acción con su tendencia previa, sus placebos y sus solapes, listo para la evaluación del L12;
+  y tu nota con el margen, la reversión, el impacto y Goodhart.
+
+
 El libro enlaza cada kit como descarga (`lNN-kit.zip`, con el número del laboratorio); también
 puedes copiar la carpeta.

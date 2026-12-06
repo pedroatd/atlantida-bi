@@ -1,0 +1,106 @@
+# Lo que declaras del cierre del ciclo de tu proyecto (L11): make comprobar comprueba con ello tus
+# piezas (piezas.py) sobre tus datos. Cambia cada «COMPLETA». nota_ejemplo.md tiene, en prosa, las
+# decisiones de otro dominio (Huerta Común). Los textos con «: » van entre comillas.
+#
+# definicion: la ruta (relativa a esta carpeta, o con $HOME) de la definicion.yml de tu proyecto,
+#   la del L12: sus KPI y sus acciones (id, inicio, ventana_dias, metodo_evaluacion, kpi_exito,
+#   criterio_exito y guardarrailes). Si aún no la tienes, parte de la plantilla del kit del L12.
+# valores.sql: una sola consulta select o with sobre tus marts que devuelve una fila por mes,
+#   ámbito y KPI, con las columnas periodo_id (el mes, AAAA-MM), ambito (el código de cada unidad
+#   o TOTAL para todo tu proyecto), kpi (su id en definicion.yml), valor y muestra (cuántas
+#   unidades muestrales lo forman: pedidos, cosechas…). Con una columna completo (true o false),
+#   los meses sin cerrar no se evalúan.
+# regla: tu regla de alerta (cap. 18, «Alertas y umbrales»), con el esquema de las de la parte
+#   guiada: tipo deterioro (frente al mismo mes del año anterior, con un margen) o umbral (un
+#   valor fijo), sobre un KPI de tu definicion.yml, por unidad o total, con su sentido, su muestra
+#   mínima (o null) y quién la recibe. El margen se justifica en tu nota por el coste de cada
+#   error, nunca para que la regla salte. Una regla de deterioro necesita el mismo mes del año
+#   anterior: con menos de 13 meses de datos no tiene referencia; usa una de umbral. En el kit,
+#   muestra_minima lleva solo minimo: la muestra es la columna muestra de valores.sql.
+# accion: la acción que tu alerta pone en marcha, devuelta a tu destino de prácticas
+#   (salida/destino.sqlite, un fichero de esta carpeta; nunca tu base):
+#   id: una acción de tu definicion.yml;
+#   tipo: regla (una fila por unidad y subunidad, como una restricción de tarifa) o marca (una
+#     por individuo seleccionado, como una ficha marcada);
+#   valor y parametro: el nombre de la regla o de la marca y, en una regla, su parámetro;
+#   unidad: el código de la unidad del ejercicio (make accion escribe un lote de ejercicio en
+#     ella, sin depender de que tu regla salte), o TOTAL para todas (en una marca, siempre TOTAL);
+#   sql_candidatos: en una regla, unidad (su código), unidad_id y channel_id (cada subunidad); en
+#     una marca, individuo_id, seleccionado (si cumple el criterio), grupo (tratamiento o control),
+#     ya_marcado (si ya lo está en tu sistema) y unidad (el código de la unidad de cada individuo;
+#     obligatoria si tu acción se mide con control: la guarda no deja marcar a nadie de tus
+#     unidades de control, sea cual sea su grupo);
+#   sql_vigentes: lo que ya está vigente en tu sistema (en una regla, unidad_id, channel_id y
+#     rule; en una marca, individuo_id y flag), o null;
+#   controles: los códigos de tus unidades de control, que el lote no toca mientras se miden; con
+#     diferencias_en_diferencias o grupo_control, al menos las de impacto.grupos.control.
+# impacto: la acción que mides (cap. 20), sus grupos (piloto y control, códigos de unidad; con
+#   antes_despues, control: []) y la serie de su KPI de éxito: una consulta que devuelve unidad,
+#   fecha (un día o un mes, AAAA-MM) y valor y, si el KPI es un cociente, peso (su denominador).
+#   Con un criterio_exito de tipo umbral, el kit mide solo el nivel del KPI en la ventana (sin
+#   antes, tendencia previa ni placebos): no es un efecto; para medir uno, usa uno de variación.
+#
+# En Huerta Común (ejemplo inventado), la merma de la cosecha por parcela y un turno mínimo de
+# riego en las parcelas que empeoran:
+#   definicion: ../huerta-comun/definicion/definicion.yml
+#   valores:
+#     sql: >-
+#       select mes as periodo_id, parcela as ambito, 'merma' as kpi, merma as valor,
+#       cajas as muestra from marts.merma_mensual
+#   regla:
+#     id: H1
+#     nombre: Merma de la cosecha de una parcela
+#     tipo: deterioro
+#     kpi: merma
+#     ambito: unidad
+#     sentido: por_encima
+#     margen: 0.05
+#     muestra_minima: {minimo: 30}
+#     destinatario: coordinacion
+#   accion:
+#     id: R1
+#     tipo: regla
+#     valor: turno_minimo
+#     parametro: 3
+#     unidad: P2
+#     sql_candidatos: >-
+#       select codigo as unidad, parcela_id as unidad_id, canal_id as channel_id
+#       from marts.dim_parcela cross join marts.dim_canal_reparto
+#     sql_vigentes: null
+#     controles: [P5, P6]
+#   impacto:
+#     accion: R1
+#     grupos: {piloto: [P1, P2], control: [P5, P6]}
+#     sql: >-
+#       select parcela as unidad, fecha, merma as valor, kilos as peso from marts.merma_diaria
+version: 1
+definicion: "COMPLETA: la ruta de tu definicion.yml, como ../mi-proyecto/definicion/definicion.yml"
+valores:
+  sql: "COMPLETA: select … as periodo_id, … as ambito, … as kpi, … as valor, … as muestra from …"
+regla:
+  id: "COMPLETA: el id de tu regla"
+  nombre: "COMPLETA: qué vigila tu regla"
+  tipo: deterioro
+  kpi: "COMPLETA: el id del KPI que vigila"
+  ambito: unidad
+  sentido: "COMPLETA: por_encima o por_debajo"
+  margen: "COMPLETA: tu margen, justificado en tu nota"
+  muestra_minima:
+    minimo: "COMPLETA: la muestra mínima de un mes, o muestra_minima: null"
+  destinatario: "COMPLETA: quién recibe la alerta"
+accion:
+  id: "COMPLETA: el id de una acción de tu definicion.yml"
+  tipo: "COMPLETA: regla o marca"
+  valor: "COMPLETA: el nombre de tu regla o de tu marca"
+  parametro: null
+  unidad: "COMPLETA: el código de la unidad del ejercicio, o TOTAL"
+  sql_candidatos: "COMPLETA: select … from … (las columnas de tu tipo de acción)"
+  sql_vigentes: null
+  controles: []
+impacto:
+  accion: "COMPLETA: el id de la acción que mides"
+  grupos:
+    piloto:
+      - "COMPLETA: el código de una unidad del piloto"
+    control: []
+  sql: "COMPLETA: select … as unidad, … as fecha, … as valor from …"

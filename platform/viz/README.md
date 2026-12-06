@@ -88,6 +88,9 @@ Dash usa el mismo formato de las cifras. Sus pestañas se llaman «Scorecard» y
 | Dirección de hotel — mi hotel hoy (`dir-hotel`) | `director_tfn`, `director_adj`… | Operativo, diario | ¿Cómo va mi hotel: ocupación, ADR, TRevPAR, NPS? ¿Qué aspectos de las reseñas están en rojo? ¿Qué incidencias hay? Cada director solo ve su hotel. |
 | Datos — calidad, frescura, KPI e IA (`datos`) | `datos` | Soporte, continuo | ¿Qué se ha cargado y cuándo? ¿Cuál es el valor canónico de cada KPI por periodo? ¿Qué modelos de IA hay y cómo se han evaluado? |
 
+Con el cierre del ciclo hay un sexto panel, **Acciones e impacto — cierre del ciclo** (`acciones`), para `direccion`, `revenue`, `marketing` y `datos` (seguimiento): ¿qué alertas han saltado y qué se hizo con ellas? ¿Qué se escribió en el PMS? ¿Qué impacto se ha medido y si es concluyente? El panel de cada dirección de hotel enseña además las alertas de su hotel y las de la cadena. La guía de este ciclo está en `platform/accion/README.md`.
+
+
 Los niveles y frecuencias son los de los actores del caso (`actores` en `atlantida.yml`).
 
 ## 3. Superset como código
@@ -278,6 +281,9 @@ Para comprobar la entrega de principio a fin, ejecuta `aplicar.py --probar-infor
 - **Sin RLS.** Superset ejecuta cada alerta e informe como su propietario. Por eso el propietario y el destinatario son el usuario de su actor (`<actor>@atlantida.invalid`), el gráfico tiene que estar en los paneles de ese actor y ninguno puede ser de una dirección de hotel.
 - **Solo avisan.** Las alertas de Superset solo **avisan** por correo. La alerta de ejemplo de `paneles.yml` es un aviso de seguimiento de la meta anual de O3 en el último mes cerrado; no es AL1 de `atlantida.yml`, que compara cada mes con el mismo mes del año anterior (deterioro) y lleva acción.
 
+**Diferencia con las alertas del ciclo.** Las alertas de `atlantida.yml`, que evalúan `make alertas` y el sensor `alertas_kpi` de Dagster, cierran el ciclo: pueden escribir una acción en el PMS y después se mide su impacto. Las del ciclo están en `platform/accion/README.md`.
+
+
 ## 9. Capturas
 
 `capturas/capturas.py` entra en Superset como cada actor y como `director_tfn`, abre cada panel que puede ver y espera a que se dibujen los gráficos. Busca errores visibles (avisos de error, peticiones de datos que fallan, números «N/A», gráficos que siguen el periodo y salen vacíos) y guarda una captura de cada panel. Además comprueba que `director_tfn` no abre ningún panel ajeno. Tarda unos minutos.
@@ -347,6 +353,9 @@ Tiempos a escala 1 (`aplicar.py --medir`, apartado 7), medidos con 71 gráficos:
 | Una dirección de hotel ve «Página no encontrada» | Es lo esperado si intenta abrir un panel que no es el suyo (`dir-hotel`). |
 | Un gráfico de cargas sale vacío | Esos datos usan la hora real y aparecen cuando ejecutas cargas. Esas tablas no pasan por la caché de Superset: recarga el panel y salen al momento. |
 | Tras `make pipeline`, un panel sigue con los números de antes | Superset guarda 5 minutos el resultado de cada gráfico. `make pipeline` termina aplicando los paneles y eso renueva la caché; si aun así lo ves, usa «⋯» → «Forzar actualización» en el panel. |
+
+Lo mismo pasa con un gráfico de alertas o de lotes vacío: aparecen cuando ejecutas el ciclo de acciones (`platform/accion/README.md`), y tampoco pasan por la caché.
+
 
 Si Dash dice «El almacén no responde o aún no tiene los marts…», es igual que en Superset: `make -C platform pipeline` y recarga la página (hasta 60 s después).
 

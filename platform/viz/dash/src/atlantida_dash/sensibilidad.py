@@ -3,17 +3,7 @@ elasticidad supuesta, no medida. Esta pieza repite el what-if para un rango de e
 alrededor del supuesto (el supuesto ± un margen), dibuja el resultado como una banda y dice si la
 conclusión (sube o baja el RevPAR) se mantiene en todo el rango o depende del supuesto. No
 reimplementa el modelo: cada punto sale de whatif.proyectar. La pestaña what-if la carga con
-piezas.cargar("sensibilidad"): sin la pieza, el what-if sigue como estaba, con una nota.
-
-Ya están hechas las constantes, Conclusion, rejilla (el rango de elasticidades), variacion (el
-what-if como función del cambio del ADR y de la elasticidad), figura_sensibilidad y
-texto_conclusion. En la parte guiada completas dos funciones, marcadas con «COMPLETA»: banda (el
-resultado del what-if en todo el rango) y conclusion (si sube, baja o depende del supuesto;
-capítulo 17, «Simulación what-if»). Mientras tengan su marca, lanzan NotImplementedError: el
-what-if sigue sin la sensibilidad y lo dice en una nota. Las pruebas de esta pieza
-(test_sensibilidad_* de test_piezas_l10.py) dicen lo que se espera; compruébalas con
-make -C platform l10-comprobar PIEZA=sensibilidad (para comprobar no hace falta make dash: el
-comprobador monta tu código); para verla en la aplicación, sí: make -C platform dash."""
+piezas.cargar("sensibilidad"): sin la pieza, el what-if sigue como estaba, con una nota."""
 
 from __future__ import annotations
 
@@ -25,7 +15,7 @@ import plotly.graph_objects as go
 
 from . import whatif
 from .paleta import contorno, plantilla
-from .scorecard import _nulo, numero_es  # noqa: F401 (_nulo, para conclusion)
+from .scorecard import _nulo, numero_es
 
 MARGEN = 0.3  # margen por omisión; en la transferencia eliges el tuyo y lo justificas en la nota
 PASOS = 11
@@ -92,45 +82,42 @@ def banda(
 ) -> pd.DataFrame:
     """Una fila por cambio del ADR (delta) con el mínimo, el central y el máximo del resultado
     del what-if sobre las elasticidades del rango; None en los tres si no hay resultado."""
-    # COMPLETA: devuelve un DataFrame con las columnas delta, minimo, central y maximo y una fila
-    # por cada cambio del ADR de «deltas», en su orden (cap. 17, «Simulación what-if»):
-    # - minimo y maximo: el menor y el mayor resultado de proyectar(delta, e) para las
-    #   elasticidades e de «elasticidades»;
-    # - central: proyectar(delta, central), el del supuesto;
-    # - None en las tres si proyectar devuelve None (no hay valor actual del KPI).
-    # Cada resultado sale de llamar a «proyectar» (variacion ya lo calcula con el what-if): no
-    # rehagas el modelo aquí.
-    # Ejemplo de forma (Huerta Común: el ingreso del puesto si el precio por kilo cambia, con un
-    # supuesto de −0,4 y el rango [−0,5, −0,4, −0,3]): con deltas [−0,1, 0, 0,1], tres filas,
-    # la del 0 con 0 en las tres columnas y la del 0,1 con minimo ≤ central ≤ maximo, todos
-    # positivos. Las pruebas test_sensibilidad_* dicen cada caso.
-    raise NotImplementedError(
-        "completa banda: el mínimo, el central y el máximo del what-if en el rango de "
-        "elasticidades, por cambio del ADR (laboratorio L10, pieza sensibilidad)"
-    )
+    filas = []
+    for delta in deltas:
+        valores = [proyectar(delta, e) for e in elasticidades]
+        medio = proyectar(delta, central)
+        if medio is None or any(v is None for v in valores):
+            filas.append({"delta": delta, "minimo": None, "central": None, "maximo": None})
+            continue
+        valores = valores or [medio]
+        filas.append(
+            {"delta": delta, "minimo": min(valores), "central": medio, "maximo": max(valores)}
+        )
+    return pd.DataFrame(filas, columns=["delta", "minimo", "central", "maximo"])
 
 
 def conclusion(b: pd.DataFrame, delta: float) -> Conclusion:
     """¿Sube o baja el resultado con ese cambio del ADR en todo el rango de elasticidades, o
     depende del supuesto? «depende» solo con resultados estrictamente positivos y estrictamente
     negativos (más allá de TOLERANCIA_SIGNO) dentro del rango."""
-    # COMPLETA: devuelve la Conclusion de la fila de «b» (la banda) cuyo delta es «delta»
-    # (compáralos con una tolerancia, son decimales), con su minimo, central y maximo como float
-    # (cap. 17, «Simulación what-if»). Su signo:
-    # - «depende» solo si en el rango hay resultados estrictamente positivos y estrictamente
-    #   negativos, más allá de TOLERANCIA_SIGNO (un cero en un extremo no es un signo);
-    # - si no, «sube» (alguno por encima de TOLERANCIA_SIGNO), «baja» (alguno por debajo de
-    #   −TOLERANCIA_SIGNO) o «sin_cambio» (todos dentro de ±TOLERANCIA_SIGNO);
-    # - «sin_dato», con None en los tres valores, si ese delta no está en la banda o su fila no
-    #   tiene valores (_nulo lee los nulos de pandas).
-    # Ejemplo de forma (Huerta Común): para una subida del precio por kilo cuya fila tiene el
-    # mínimo, el central y el máximo positivos, Conclusion("sube", minimo, central, maximo) con
-    # esos tres valores; si el mínimo es negativo y el máximo positivo (los dos más allá de
-    # TOLERANCIA_SIGNO), «depende». Las pruebas test_sensibilidad_* dicen cada caso.
-    raise NotImplementedError(
-        "completa conclusion: si el resultado sube, baja, no cambia o depende del supuesto en "
-        "todo el rango (laboratorio L10, pieza sensibilidad)"
-    )
+    fila = b[(b["delta"] - delta).abs() < 1e-9]
+    if fila.empty:
+        return Conclusion("sin_dato", None, None, None)
+    r = fila.iloc[0]
+    minimo, central, maximo = (_nulo(r[c]) for c in ("minimo", "central", "maximo"))
+    if minimo is None or maximo is None:
+        return Conclusion("sin_dato", None, None, None)
+    minimo, maximo = float(minimo), float(maximo)
+    central = None if central is None else float(central)
+    if maximo > TOLERANCIA_SIGNO and minimo < -TOLERANCIA_SIGNO:
+        signo = "depende"
+    elif maximo > TOLERANCIA_SIGNO:
+        signo = "sube"
+    elif minimo < -TOLERANCIA_SIGNO:
+        signo = "baja"
+    else:
+        signo = "sin_cambio"
+    return Conclusion(signo, minimo, central, maximo)
 
 
 def _pct(x: float) -> str:

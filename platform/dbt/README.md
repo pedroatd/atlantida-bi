@@ -311,6 +311,8 @@ suma entre suma, nunca una media de cocientes.
 caducidad (`valida_hasta`, la cancelación de la reserva). Permite medir un KPI en cualquier ventana
 con la madurez de las reservas.
 
+La usa la medición del impacto de las acciones (`platform/accion/README.md`).
+
 La guía de los paneles está en `platform/viz/README.md`.
 
 ## Data Vault

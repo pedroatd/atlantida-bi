@@ -21,6 +21,7 @@ COPY platform/el/pyproject.toml platform/el/README.md platform/el/
 COPY platform/dbt/pyproject.toml platform/dbt/README.md platform/dbt/
 COPY platform/orchestration/pyproject.toml platform/orchestration/README.md platform/orchestration/
 COPY platform/ai/pyproject.toml platform/ai/README.md platform/ai/
+COPY platform/accion/pyproject.toml platform/accion/README.md platform/accion/
 COPY platform/viz/dash/pyproject.toml platform/viz/dash/README.md platform/viz/dash/
 # Paquete que se instala con sus dependencias: el de Dagster, que arrastra todos los demás, o, en
 # una copia sin orquestación (la edición del alumnado llega por etapas), el más alto de los que
@@ -40,6 +41,7 @@ COPY platform/el platform/el
 COPY platform/dbt/src platform/dbt/src
 COPY platform/orchestration platform/orchestration
 COPY platform/ai platform/ai
+COPY platform/accion platform/accion
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --package "$PAQUETE" --no-editable
 
@@ -65,6 +67,11 @@ COPY --chown=atlantida platform/dbt/pruebas /opt/atlantida/dbt/pruebas
 COPY --chown=atlantida platform/dbt/perfiles /opt/atlantida/dbt/perfiles
 # Configuración de la instancia de Dagster (solo lectura).
 COPY --chown=atlantida platform/orchestration/dagster.yaml platform/orchestration/workspace.yaml /opt/dagster/home/
+# La capa del ciclo de acciones (sin sus pruebas: .dockerignore), con las reglas propias del
+# laboratorio L11 si las hay: make alertas, make alertas-historial y Dagster las leen por
+# ALERTAS_PROPIAS (sin el fichero, solo las de atlantida.yml).
+COPY --chown=atlantida platform/accion/ /opt/atlantida/accion/
+ENV ALERTAS_PROPIAS=/opt/atlantida/accion/alertas_propias.yml
 USER atlantida
 WORKDIR /opt/atlantida/dbt
 # Manifest del código (dbt parse, sin base de datos ni secretos): lo leen Dagster (assets, checks y

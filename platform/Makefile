@@ -51,6 +51,7 @@ up: comprobar-env imagen ## Levanta la plataforma (PROFILE=lite|ai|full)
 # Por scripts/rol_pms.sh: si Docker pierde la salida de un contenedor tan breve, no espera siempre.
 roles-pms: ## Crea o actualiza los roles de acceso al PMS de esta copia de la plataforma (idempotente; lo hace make up)
 	@COMPOSE="$(TODOS)" ./scripts/rol_pms.sh pms-el-rol
+	@COMPOSE="$(TODOS)" ./scripts/rol_pms.sh pms-reverse-rol >/dev/null
 
 migrar: ## Aplica al DWH los esquemas, roles y permisos de esta versión (idempotente; lo hace make up)
 	@$(COMPOSE) exec -T dwh bash -s < scripts/migrar_dwh.sh
@@ -222,6 +223,26 @@ else
 	$(MAKE) --no-print-directory l10-comprobar PIEZA=informe || r=1; exit $$r
 endif
 
+# Laboratorio L11: el comprobador de la parte guiada (../laboratorio/l11/comprobar.py) en el
+# contenedor elt, con el laboratorio y platform/accion del clon montados de solo lectura y
+# PYTHONPATH=/accion/src por delante del paquete de la imagen (no hace falta reconstruirla). Cada
+# pieza, en dos fases: sin arrancar las bases (--no-deps), sus marcas «# COMPLETA:» y sus pruebas
+# con datos sintéticos (alerta revisa además alertas_propias.yml); si da OK, con el almacén
+# (--vivo), la pieza con los datos de la plataforma, como bi_reader, y tu PMS de prácticas en
+# solo lectura (las variables que ya tiene el servicio elt). Nunca escribe. Sin PIEZA, las tres.
+# La pieza viaja como variable.
+L11_MONTAJE = -v $(abspath ../laboratorio):/laboratorio:ro -v $(abspath accion):/accion:ro
+L11_COMPROBAR = -e PYTHONPATH=/accion/src -e PYTHONDONTWRITEBYTECODE=1 -e L11_PIEZA $(L11_MONTAJE) elt python /laboratorio/l11/comprobar.py
+l11-comprobar: export L11_PIEZA = $(PIEZA)
+l11-comprobar: comprobar-env ## L11: comprueba las piezas (PIEZA=alerta|accion|impacto: solo una) y dice OK, sin completar o FALLA
+ifneq ($(PIEZA),)
+	@$(ELT_RUN) --no-deps $(L11_COMPROBAR) && $(ELT_RUN) $(L11_COMPROBAR) --vivo
+else
+	@r=0; $(MAKE) --no-print-directory l11-comprobar PIEZA=alerta || r=1; \
+	$(MAKE) --no-print-directory l11-comprobar PIEZA=accion || r=1; \
+	$(MAKE) --no-print-directory l11-comprobar PIEZA=impacto || r=1; exit $$r
+endif
+
 ENTORNO ?= prod
 # make pipeline: carga y almacén; con la capa de IA, también las reseñas (la última definición manda).
 PIPELINE = atlantida-dbt pipeline
@@ -371,10 +392,78 @@ preguntar: comprobar-env imagen ## Pregunta de negocio en lenguaje natural (P="�
 	@[ -n "$$PREGUNTA" ] || { echo 'Uso: make preguntar P="¿Cuál fue el RevPAR por hotel en 2025?"'; exit 1; }
 	$(ELT_RUN) -e DBT_TARGET=prod -e PREGUNTA elt atlantida-ia preguntar --desde-entorno
 
+MES ?=
+# El mes viaja como variable de entorno (como LOTE): el texto no se interpreta en el shell.
+alertas accion: export MES_ALERTAS = $(MES)
+alertas: comprobar-env imagen ## Evalúa las alertas de atlantida.yml y las registra en meta.alerta (MES=AAAA-MM: un mes cerrado)
+	$(ELT_RUN) elt atlantida-accion alertas $(if $(MES),--mes "$$MES_ALERTAS",)
+
+accion: comprobar-env imagen roles-pms ## Alertas y su acción de reverse ETL en tu PMS (con ORIGEN_PMS=api, tu PMS de prácticas; simulada; ESCRIBIR=1 para escribir; MES=AAAA-MM)
+	$(ELT_RUN) elt atlantida-accion aplicar $(if $(ESCRIBIR),--escribir,) $(if $(MES),--mes "$$MES_ALERTAS",)
+
+LOTE ?=
+# El lote viaja como variable de entorno (export de make): el shell lo pasa entre comillas sin
+# interpretarlo, así que comillas, $$(...) o ; en el texto no ejecutan nada.
+revertir: export LOTE_REVERTIR = $(LOTE)
+revertir: comprobar-env imagen ## Revierte un lote del reverse ETL (LOTE=<lote de make accion-estado>; ESCRIBIR=1; OLVIDAR=1 tras una resiembra)
+	@[ -n "$$LOTE_REVERTIR" ] || { echo 'Uso: make revertir LOTE=<lote de make accion-estado> ESCRIBIR=1'; exit 1; }
+	$(ELT_RUN) elt atlantida-accion revertir --lote "$$LOTE_REVERTIR" $(if $(ESCRIBIR),--escribir,) $(if $(OLVIDAR),--olvidar,)
+
+accion-estado: comprobar-env imagen ## Lotes que el reverse ETL ha escrito en el PMS
+	$(ELT_RUN) elt atlantida-accion estado
+
+impacto: comprobar-env imagen ## Mide el impacto de las acciones (antes/después, control, DiD) en meta.accion_evaluacion
+	$(ELT_RUN) -e DBT_TARGET=prod elt atlantida-accion impacto
+
+REGLA ?=
+# Sin mes ni ámbito: solo la regla, tal como está en alertas_propias.yml (viaja como variable de
+# entorno, como LOTE).
+alertas-historial: export REGLA_HISTORIAL = $(REGLA)
+alertas-historial: comprobar-env imagen ## Paso 3 del L11: cuántas veces salta tu regla de alertas_propias.yml en los meses cerrados y su fatiga (REGLA=<id>; solo «salta en k de n»)
+	@[ -n "$$REGLA_HISTORIAL" ] || { echo 'Uso: make alertas-historial REGLA=<id de una regla de alertas_propias.yml>'; exit 1; }
+	$(ELT_RUN) elt atlantida-accion historial --regla "$$REGLA_HISTORIAL"
+
+accion-ejercicio: comprobar-env imagen roles-pms ## Paso 4 del L11: un lote de A1 forzado para practicar el reverse ETL en tu PMS de prácticas (simulado; ESCRIBIR=1 para escribir); no es una alerta ni cuenta en el impacto
+	$(ELT_RUN) elt atlantida-accion ejercicio $(if $(ESCRIBIR),--escribir,)
+
+# ORIGEN_PMS, PMS_PRACTICAS_DB y PMS_DB de la línea de órdenes mandan sobre platform/.env, como en
+# docker compose y en las demás órdenes: se guardan antes de leer el .env y se reponen después.
+ENV_PRACTICAS = for v in ORIGEN_PMS PMS_PRACTICAS_DB PMS_DB; do [ -z "$${!v+x}" ] || declare "l11_$$v=$${!v}"; done; \
+	set -a; [ -f .env ] && . ./.env; \
+	for v in ORIGEN_PMS PMS_PRACTICAS_DB PMS_DB; do w=l11_$$v; [ -z "$${!w+x}" ] || declare "$$v=$${!w}"; done; set +a; \
+	PMS_PRACTICAS_DB=$$(echo $${PMS_PRACTICAS_DB:-pms_practicas});
+# Las guardas del PMS de prácticas (practicas.py) antes de conectar con nada: con ORIGEN_PMS=pms
+# solo con FORZAR=1; el nombre casa con ^pms_practicas(_[a-z0-9]+)?$ y no es PMS_DB.
+GUARDA_PRACTICAS = o=$$(echo "$${ORIGEN_PMS:-pms}" | tr -d ' ' | tr '[:upper:]' '[:lower:]'); \
+	case "$$o" in pms|api) ;; *) echo "ERROR: ORIGEN_PMS debe ser pms o api: corrígelo en platform/.env o en la línea de órdenes." >&2; exit 1;; esac; \
+	if [ "$$o" = pms ] && [ -z "$(FORZAR)" ]; then echo "ERROR: Tienes un PMS local (ORIGEN_PMS=pms): el reverse ETL escribe en él y no necesitas un PMS de prácticas. Si de verdad quieres uno aparte, añade FORZAR=1 (nunca toca PMS_DB)." >&2; exit 1; fi; \
+	if ! [[ "$$PMS_PRACTICAS_DB" =~ ^pms_practicas(_[a-z0-9]+)?$$ ]]; then echo "ERROR: PMS_PRACTICAS_DB no es un nombre de PMS de prácticas: usa pms_practicas (o pms_practicas_<sufijo>, en minúsculas y cifras) en platform/.env o en la línea de órdenes." >&2; exit 1; fi; \
+	if [ "$$PMS_PRACTICAS_DB" = "$$(echo $${PMS_DB:-pms})" ]; then echo "ERROR: PMS_PRACTICAS_DB no puede ser PMS_DB: el PMS de prácticas es una base aparte. Usa pms_practicas en platform/.env." >&2; exit 1; fi;
+
+# El DDL viaja por la entrada (como migrar_dwh.sh); el rol pms_reverse y su RLS, con el mismo guion
+# que en el PMS completo, en la base de prácticas (PMS_REVERSE_DB solo aquí, nunca en .env).
+# La guarda va como requisito antes de roles-pms (M1 de la T12): una orden rechazada no pone al
+# día ningún rol ni imprime «Rol … listo»; la receta la repite (sin coste) por si se usa -o.
+guarda-practicas:
+	@$(ENV_PRACTICAS) $(GUARDA_PRACTICAS) true
+
+pms-practicas: comprobar-env guarda-practicas imagen roles-pms ## Crea tu PMS de prácticas para el reverse ETL desde la copia del PMS en el almacén (tras make pipeline; rehacerlo pide OLVIDAR=1 al revertir lotes antiguos)
+	@$(ENV_PRACTICAS) $(GUARDA_PRACTICAS) \
+	$(ELT_RUN) elt atlantida-accion pms-practicas --ddl - $(if $(FORZAR),--forzar,) < db/pms-practicas/00-practicas.sql && COMPOSE="$(TODOS)" PMS_REVERSE_DB=$${PMS_PRACTICAS_DB:-pms_practicas} ./scripts/rol_pms.sh pms-reverse-rol >/dev/null
+
+# La consola solo se abre en una base que lleve la marca de prácticas (la consulta no lee la entrada).
+psql-pms-practicas: ## Consola SQL de tu PMS de prácticas (también make psql-pms-practicas < consulta.sql)
+	@$(ENV_PRACTICAS) $(GUARDA_PRACTICAS) \
+	m=$$($(COMPOSE) exec -T pms-db psql -U "$${PMS_USER:-pms}" -d "$$PMS_PRACTICAS_DB" -tAqc "select count(*) from practicas.marca where epoca like 'practicas:%'" </dev/null 2>/dev/null | tr -d '[:space:]'); \
+	if ! [[ "$$m" =~ ^[1-9][0-9]*$$ ]]; then echo "ERROR: PMS_PRACTICAS_DB no es un PMS de prácticas con su marca (o no existe, o la plataforma no está levantada): no abro su consola. Créalo con make pms-practicas (tras make up y make pipeline)." >&2; exit 1; fi; \
+	$(COMPOSE) exec $(SIN_TTY) pms-db psql -U "$${PMS_USER:-pms}" -d "$${PMS_PRACTICAS_DB:-pms_practicas}"
 
 orquestar-parar: comprobar-env ## Detiene en Dagster el sensor del reloj simulado y todas las planificaciones
 	@COMPOSE="$(COMPOSE)" ./scripts/automatizacion.sh parar $(if $(filter alertas,$(QUE)),alertas,)
 
+# Con las alertas, su sensor (la ayuda de make help es la última línea de cada orden).
+orquestar-activar: ## Activa en Dagster el sensor del reloj simulado (QUE=sensor), las planificaciones (QUE=planificaciones) o el sensor de alertas (QUE=alertas)
+orquestar-parar: ## Detiene en Dagster los sensores (reloj y alertas) y todas las planificaciones (QUE=alertas: solo el de alertas)
 
 gobierno: comprobar-env imagen ## Publica en meta el diccionario de datos, los propietarios y las versiones de KPI
 	$(ELT_RUN) elt atlantida-orq gobierno
@@ -428,12 +517,15 @@ openmetadata-quitar: ## Perfil full: detiene OpenMetadata (conserva sus datos)
 .PHONY: l8-comprobar
 .PHONY: l9-comprobar
 .PHONY: l10-comprobar
+.PHONY: l11-comprobar
 .PHONY: airbyte-instalar airbyte-configurar airbyte-sincronizar airbyte-quitar-ranura airbyte-proyecto
 .PHONY: orquestar orquestar-ui orquestar-activar orquestar-parar
 .PHONY: gobierno
 .PHONY: lakehouse
 .PHONY: openmetadata-instalar openmetadata-ingestar openmetadata-quitar
 .PHONY: ia ia-modo ia-modelo ia-evaluar preguntar
+.PHONY: alertas accion revertir accion-estado impacto pms-practicas psql-pms-practicas
+.PHONY: alertas-historial accion-ejercicio guarda-practicas
 
 # Órdenes de capas que esta copia no tiene (la edición del alumnado llega por etapas): de quién es
 # o con qué laboratorio llega. En la edición completa existen todas y esta regla no se usa con

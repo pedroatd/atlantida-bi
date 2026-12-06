@@ -764,6 +764,9 @@ def tablas_rls(spec: dict) -> dict[str, tuple[str, str, bool]]:
     datasets del panel de dirección de hotel: los que la RLS de Superset filtra por hotel."""
     c = _construir()
     datasets = c._datasets_de_paneles(spec, c._paneles_de_actor(spec, ACTOR_HOTEL))
+    # Las alertas del ciclo (L11, meta.alerta) las filtra por hotel la RLS de Superset; tu RLS del
+    # L9 no tiene que cubrirlas.
+    datasets = [d for d in datasets if d != "alerta"]
     salida = {}
     for d in datasets:
         ds = spec["datasets"][d]
