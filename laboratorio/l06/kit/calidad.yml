@@ -1,0 +1,36 @@
+# Lo que declaras de la calidad y el gobierno de tu proyecto (L6): make comprobar mira que tu
+# proyecto dbt del kit del L4 lo cumple. Sustituye las tablas de ejemplo por las de tu contrato.yml
+# del L3 y cada «COMPLETA». nota_ejemplo.md tiene, en prosa, las decisiones de otro dominio.
+version: 1
+reglas:                     # una por regla; al menos dos de negocio con su prueba singular (tests/)
+  - id: R1
+    descripcion: "COMPLETA: la regla, en una frase que entienda quien usa el dato"
+    dimension: "COMPLETA: exactitud, completitud, consistencia, actualidad, unicidad o validez"
+    prueba: "COMPLETA: la prueba de dbt que la comprueba (el fichero de tests/ sin .sql)"
+    severidad: "COMPLETA: error (dbt build salta lo que depende del modelo) o warn (avisa y sigue)"
+    motivo: "COMPLETA: por qué esa severidad: qué pasa si la regla se incumple"
+  - id: R2
+    descripcion: "COMPLETA: otra regla de negocio"
+    dimension: "COMPLETA: una de las seis"
+    prueba: "COMPLETA: su prueba singular"
+    severidad: "COMPLETA: error o warn"
+    motivo: "COMPLETA: por qué"
+fuentes:                    # una entrada por tabla de raw (las de tu contrato del L3)
+  mi_fichero:
+    warn_after: "COMPLETA: cuándo avisar de que raw no se ha cargado, como 25 horas con carga diaria"
+    error_after: "COMPLETA: cuándo es un error, como 30 horas con carga diaria"
+    latencia: "COMPLETA: lo que tarda tu carga en traer los datos, como 30 minutos"
+  mi_tabla:
+    warn_after: "COMPLETA: como 25 horas"
+    error_after: "COMPLETA: como 30 horas"
+    latencia: "COMPLETA: como 30 minutos"
+capas:                      # quién responde de cada capa (propietario) y quién la mantiene (custodio)
+  raw:
+    propietario: "COMPLETA: quién decide sobre los datos de origen"
+    custodio: "COMPLETA: quién los carga y vigila"
+  staging:
+    propietario: "COMPLETA: quién"
+    custodio: "COMPLETA: quién"
+  marts:
+    propietario: "COMPLETA: quién responde del contenido de las tablas que se usan"
+    custodio: "COMPLETA: quién"

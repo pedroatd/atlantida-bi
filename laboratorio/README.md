@@ -26,5 +26,11 @@ ningún kit: la construyes tú.
   vigilancia de *marts*.
 
 
+- [`l06/kit/`](l06/kit/README.md), **L6 · Calidad y gobierno**: en tu proyecto dbt del L4,
+  pruebas de las claves y de tus reglas, frescura de las fuentes, contratos de los *marts*, el
+  esquema `meta` (propietarios y diccionario), la privacidad fuera de `raw` y los destinos `dev` y
+  `prod`.
+
+
 El libro enlaza cada kit como descarga (`lNN-kit.zip`, con el número del laboratorio); también
 puedes copiar la carpeta.

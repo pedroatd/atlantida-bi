@@ -1,34 +1,16 @@
-"""Pieza 2 del laboratorio L5: planificaciones sin trabajo repetido.
-
-Cada planificación lanza su job a la hora de su cadencia (el cron de Cadencia.cron(), en hora de
-Canarias) y arranca detenida: eso ya está hecho en planificacion_de. Lo que falta es lo que hace
-en cada tic. Antes de lanzar, mira si otra corrida ya hace ese trabajo:
-
-- una del mismo job, o de uno que lo contiene (CUBRE), en la cola o en marcha (CUBREN: una que se
-  está cancelando ya no hará el trabajo);
-- o una de un job que lo contiene que se lanzó en la ventana VENTANA_CUBRE antes del tic y terminó
-  bien (la diaria de las 06:00 cubre la semanal de las 06:10 aunque ya haya acabado).
-
-Entonces no lanza nada y lo dice: un SkipReason con el motivo, que se ve en la interfaz. Es
-deduplicación a nivel de job: evita repetir trabajo (la idempotencia de la carga y del modelo hace
-que, si se repitiera, no se duplicara nada). Si la que lo cubre es de otro job y aún no ha
-terminado, todavía puede fallar: apunta en ella el job que se salta con apuntar_cubierto, y si
-falla, el sensor relanzar_cubiertos (planificacion.py) lo lanza. Si nada lo cubre, pide la corrida
-(RunRequest). (L5, pasos 4 y 5: planificación frente a sensor; cap. 13, la hora de disponibilidad
-de los datos.)
-
-Mientras un hueco tenga su marca «COMPLETA», lanza NotImplementedError: las definiciones cargan,
-pero el tic de la planificación falla con «completa …» y fallan las pruebas de la pieza
-(make -C platform l5-comprobar PIEZA=planes). Al completarlo, borra su marca.
-
-ACTIVAS, CUBREN, CUBRE, VENTANA_CUBRE, CUBIERTOS, _contenedores, _sin_redundantes y
-apuntar_cubierto están completos: los usan también los sensores de planificacion.py, que son otra
-pieza.
+"""Planificaciones sin trabajo repetido. Cada planificación lanza su job a la hora de su cadencia
+(el cron de Cadencia.cron(), en hora de Canarias) y arranca detenida. Antes de lanzar mira si otra
+corrida ya hace ese trabajo: una del mismo job (o de uno que lo contiene, CUBRE) en la cola o en
+marcha (CUBREN), o una de un job que lo contiene lanzada en la ventana VENTANA_CUBRE y terminada
+bien. Entonces no lanza nada y lo dice (SkipReason con el motivo): deduplicación a nivel de job (la
+idempotencia de la carga y del modelo hace que, si se repitiera, no se duplicara nada). Si la que
+lo cubre es de otro job y aún no ha terminado, puede fallar: el tic apunta en ella el job que se
+salta (apuntar_cubierto), y el sensor relanzar_cubiertos lo lanza si falla.
 
 Sin «from __future__ import annotations»: Dagster lee las anotaciones de las funciones."""
 
 from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta  # noqa: F401 (UTC: Dagster compara en UTC)
+from datetime import UTC, datetime, timedelta
 
 import dagster as dg
 
@@ -77,13 +59,22 @@ def corrida_que_cubre(
     instancia: dg.DagsterInstance, job: str, desde: datetime | None = None
 ) -> dg.DagsterRun | None:
     """Una corrida del job (o de uno que lo contiene) en la cola o en marcha, o lanzada después de
-    «desde» y terminada bien: lanzar otra repetiría el mismo trabajo. None si no hay ninguna.
-
-    Una corrida terminada del propio job no cubre (la de ayer no hace el trabajo de hoy): solo
-    cuentan las terminadas bien de un job que lo contiene, y solo si «desde» no es None."""
-    # COMPLETA: consulta la instancia de Dagster por las corridas del trabajo y de los que lo
-    # contienen. ¿Qué estados cuentan en cada caso? ¿En qué zona compara Dagster las fechas?
-    raise NotImplementedError("completa planes.corrida_que_cubre (laboratorio L5, pieza planes)")
+    «desde» y terminada bien: lanzar otra repetiría el mismo trabajo."""
+    for j in _contenedores(job):
+        filtros = [dg.RunsFilter(job_name=j, statuses=CUBREN)]
+        if desde is not None and j != job:
+            filtros.append(
+                dg.RunsFilter(
+                    job_name=j,
+                    statuses=[dg.DagsterRunStatus.SUCCESS],
+                    # en UTC: Dagster ignora la zona y compararía la hora de Canarias como UTC
+                    created_after=desde.astimezone(UTC),
+                )
+            )
+        for f in filtros:
+            if corridas := instancia.get_runs(f, limit=1):
+                return corridas[0]
+    return None
 
 
 def planificacion_de(c: Cadencia, job: dg.JobDefinition) -> dg.ScheduleDefinition:
@@ -91,16 +82,16 @@ def planificacion_de(c: Cadencia, job: dg.JobDefinition) -> dg.ScheduleDefinitio
     detenida al arrancar; en cada tic, no lanza si otra corrida ya hace ese trabajo."""
 
     def lanzar(context: dg.ScheduleEvaluationContext):
-        """El tic: un dg.SkipReason que dice qué corrida (las 8 primeras cifras de su run_id),
-        de qué job y en qué estado ya hace el trabajo, o un dg.RunRequest() si ninguna lo hace.
-        Antes de saltar, apunta el job en la que lo cubre si es de otro job y aún no ha
-        terminado."""
-        # COMPLETA: ¿desde qué instante, respecto a la hora del tic, cubre una corrida
-        # terminada? ¿Qué devuelve el tic si ya la hay y qué si no? ¿Cuándo hay que apuntarlo?
-        raise NotImplementedError(
-            f"completa la función lanzar de planes.planificacion_de (laboratorio L5, pieza planes):"
-            f" el tic de plan_{c.nombre} aún no decide si lanza {job.name}"
-        )
+        desde = context.scheduled_execution_time
+        desde = desde - VENTANA_CUBRE if desde else None
+        if previa := corrida_que_cubre(context.instance, job.name, desde):
+            if previa.status in CUBREN and previa.job_name != job.name:
+                apuntar_cubierto(context.instance, previa, job.name)
+            return dg.SkipReason(
+                f"No se lanza {job.name}: la corrida {previa.run_id[:8]} de {previa.job_name} "
+                f"({previa.status.value}) ya hace ese trabajo."
+            )
+        return dg.RunRequest()
 
     antes = (
         "una hora" if c.antelacion == timedelta(hours=1) else "diez minutos después de la diaria"

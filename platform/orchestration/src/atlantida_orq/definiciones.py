@@ -43,6 +43,11 @@ JOBS: list = [
     vigilancia,
 ]
 SENSORES: list = [reloj_simulado, relanzar_cubiertos]
+from .assets_gobierno import gobierno  # noqa: E402
+from .checks_gobierno import CHECKS_GOBIERNO  # noqa: E402
+
+ASSETS.append(gobierno)
+CHECKS += CHECKS_GOBIERNO
 
 
 def _sin_productor(assets: list) -> list[dg.AssetSpec]:

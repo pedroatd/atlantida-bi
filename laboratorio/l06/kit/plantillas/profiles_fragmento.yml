@@ -1,0 +1,30 @@
+# Cómo queda profiles.yml del kit del L4 en el L6 (edítalo a mano, sin copiar encima: es tuyo). El
+# destino que tenías, con los esquemas de siempre, pasa a llamarse prod y es el destino por
+# omisión (target: prod): make dbt y make comprobar del L4 y el job del L5 siguen construyendo y
+# leyendo lo mismo. El destino dev nuevo es una copia con otro schema; generate_schema_name
+# (plantillas/macros/esquemas_dev.sql) pone dev_ delante de cada capa. En Huerta Común, por
+# ejemplo, make dev-prod construye en dev_staging, dev_marts… y deja marts como estaba.
+# La contraseña siempre con env_var: nunca escrita aquí.
+proyecto:
+  target: prod
+  outputs:
+    prod:
+      type: postgres
+      host: "{{ env_var('PROYECTO_HOST', '127.0.0.1') }}"
+      port: "{{ env_var('PROYECTO_PUERTO', '5440') | as_number }}"
+      user: "{{ env_var('PROYECTO_USUARIO', 'proyecto') }}"
+      password: "{{ env_var('PROYECTO_CLAVE') }}"
+      dbname: "{{ env_var('PROYECTO_BASE', 'proyecto') }}"
+      schema: staging
+      threads: 4
+      connect_timeout: 10
+    dev:
+      type: postgres
+      host: "{{ env_var('PROYECTO_HOST', '127.0.0.1') }}"
+      port: "{{ env_var('PROYECTO_PUERTO', '5440') | as_number }}"
+      user: "{{ env_var('PROYECTO_USUARIO', 'proyecto') }}"
+      password: "{{ env_var('PROYECTO_CLAVE') }}"
+      dbname: "{{ env_var('PROYECTO_BASE', 'proyecto') }}"
+      schema: dev_staging
+      threads: 4
+      connect_timeout: 10

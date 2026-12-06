@@ -1,0 +1,23 @@
+# Ingesta del DWH en OpenMetadata (perfil full): esquemas y tablas de los marts y de ml, con el rol
+# de los paneles (bi_reader): ni raw (datos personales) ni capas intermedias. OpenMetadata
+# sustituye ${VARIABLE} por su valor al leer el fichero (make openmetadata-ingestar las pasa).
+source:
+  type: postgres
+  serviceName: atlantida_dwh
+  serviceConnection:
+    config:
+      type: Postgres
+      username: bi_reader
+      authType: {password: "${BI_READER_PASSWORD}"}
+      hostPort: dwh:5432
+      database: "${DWH_DB}"
+  sourceConfig:
+    config:
+      type: DatabaseMetadata
+      schemaFilterPattern: {includes: ["^marts_.*$", "^ml$"]}
+sink: {type: metadata-rest, config: {}}
+workflowConfig:
+  openMetadataServerConfig:
+    hostPort: "${OPENMETADATA_URL}"
+    authProvider: openmetadata
+    securityConfig: {jwtToken: "${OPENMETADATA_JWT}"}

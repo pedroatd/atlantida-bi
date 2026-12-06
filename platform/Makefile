@@ -125,6 +125,15 @@ l5-nodo: export L5_NODO = $(NODO)
 l5-nodo: comprobar-env ## L5: imprime un nodo del manifest de dbt de la imagen, lo que recibe el traductor (NODO=stg_pms__reservas)
 	@$(ELT_RUN) --no-deps -e PYTHONPATH=/orq/src -e PYTHONDONTWRITEBYTECODE=1 -e L5_NODO $(L5_MONTAJE) elt python /laboratorio/l05/nodo.py
 
+# Laboratorio L6: el comprobador de la parte guiada (../laboratorio/l06/comprobar.py) ejecuta las
+# pruebas de las tres piezas de la capa gobierno sobre el código del clon, montado como en el L5,
+# y revisa la forma de las pruebas de origen: dbt/pruebas y dbt/models se montan de solo lectura
+# para leerlas. Sin reconstruir la imagen ni ejecutar cargas ni dbt. La pieza viaja como variable.
+L6_MONTAJE = $(L5_MONTAJE) -v $(abspath dbt/pruebas):/dbt-pruebas:ro -v $(abspath dbt/models):/dbt-models:ro
+l6-comprobar: export L6_PIEZA = $(PIEZA)
+l6-comprobar: comprobar-env ## L6: prueba las piezas del gobierno (PIEZA=esquema|privacidad|versiones|origen: solo una) y dice OK, sin completar o FALLA
+	$(ELT_RUN) --no-deps -e PYTHONPATH=/orq/src -e PYTHONDONTWRITEBYTECODE=1 -e L6_PIEZA $(L6_MONTAJE) elt python /laboratorio/l06/comprobar.py
+
 ENTORNO ?= prod
 # make pipeline: carga y almacén; con la capa de IA, también las reseñas (la última definición manda).
 PIPELINE = atlantida-dbt pipeline
@@ -202,8 +211,11 @@ orquestar-parar: comprobar-env ## Detiene en Dagster el sensor del reloj simulad
 	@COMPOSE="$(COMPOSE)" ./scripts/automatizacion.sh parar $(if $(filter alertas,$(QUE)),alertas,)
 
 
+gobierno: comprobar-env imagen ## Publica en meta el diccionario de datos, los propietarios y las versiones de KPI
+	$(ELT_RUN) elt atlantida-orq gobierno
 
 
+OM_INGESTA ?= docker.getcollate.io/openmetadata/ingestion:2.0.4
 
 docs: comprobar-env imagen ## Documentación de dbt (catálogo y linaje) en platform/lakehouse/docs/index.html
 	$(ELT_RUN) elt sh -c 'atlantida-dbt dbt docs generate --static && \
@@ -214,6 +226,22 @@ docs: comprobar-env imagen ## Documentación de dbt (catálogo y linaje) en plat
 	  sh -c 'rm -rf /salida/docs && cp -r /datos/lakehouse/docs /salida/'
 	@echo "Documentación de dbt en platform/lakehouse/docs/index.html (ábrela en el navegador)."
 
+openmetadata-instalar: ## Perfil full: instala OpenMetadata 2.0.4 (quickstart verificado; >= 8 GB de RAM libres)
+	./catalogo/openmetadata/instalar.sh
+
+openmetadata-ingestar: comprobar-env ## Perfil full: el DWH y dbt en OpenMetadata (antes: make docs y OPENMETADATA_JWT)
+	@set -a; . ./.env; set +a; \
+	[ -n "$$OPENMETADATA_JWT" ] || { echo "Falta OPENMETADATA_JWT en .env (token del ingestion-bot de OpenMetadata)."; exit 1; }; \
+	red=$$(docker inspect "$$($(COMPOSE) ps -q dwh)" --format '{{range $$k, $$v := .NetworkSettings.Networks}}{{$$k}}{{end}}'); \
+	for flujo in ingesta_dwh ingesta_dbt; do \
+	  docker run --rm --network "$$red" --add-host host.docker.internal:host-gateway \
+	    -e BI_READER_PASSWORD -e DWH_DB -e OPENMETADATA_URL -e OPENMETADATA_JWT \
+	    -v "$(CURDIR)/catalogo/openmetadata:/config:ro" -v "$${COMPOSE_PROJECT_NAME}_dbt-estado:/datos/estado:ro" \
+	    --entrypoint metadata $(OM_INGESTA) ingest -c /config/$$flujo.yml || exit 1; \
+	done
+
+openmetadata-quitar: ## Perfil full: detiene OpenMetadata (conserva sus datos)
+	docker compose -p atlantida-om -f catalogo/openmetadata/.om/docker-compose.yml down
 
 .PHONY: help comprobar-env imagen up migrar down reset ps psql-pms psql-dwh smoke roles-pms el
 .PHONY: fuentes
@@ -221,8 +249,11 @@ docs: comprobar-env imagen ## Documentación de dbt (catálogo y linaje) en plat
 .PHONY: el-estado l3-cargador l3-comprobar
 .PHONY: l4-comprobar
 .PHONY: l5-comprobar l5-nodo
+.PHONY: l6-comprobar
 .PHONY: airbyte-instalar airbyte-configurar airbyte-sincronizar airbyte-quitar-ranura airbyte-proyecto
 .PHONY: orquestar orquestar-ui orquestar-activar orquestar-parar
+.PHONY: gobierno
+.PHONY: openmetadata-instalar openmetadata-ingestar openmetadata-quitar
 
 # Órdenes de capas que esta copia no tiene (la edición del alumnado llega por etapas): de quién es
 # o con qué laboratorio llega. En la edición completa existen todas y esta regla no se usa con

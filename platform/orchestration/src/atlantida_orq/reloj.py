@@ -1,33 +1,12 @@
-"""Pieza 3 del laboratorio L5: el sensor sobre el reloj simulado.
+"""El reloj simulado y qué lanzar cuando avanza. Con el simulador acelerado (un día simulado
+dura segundos), el sensor no puede guiarse por la hora real: mira el reloj del PMS y, cuando
+cruza la hora de disponibilidad de una cadencia, pide su job. Con una corrida en marcha no lanza
+nada y acumula los cruces sin repetirlos (diez días simulados dan una sola diaria después). La hora
+de cada cadencia es la de su planificación (Cadencia.lanzamiento, la de su cron). Una
+época nueva empieza de cero; un reloj parado o que retrocede no lanza nada.
 
-Con el simulador acelerado (un día simulado dura segundos), el sensor no puede guiarse por la hora
-real: mira el reloj del PMS (en la edición del alumnado, el de la API del profesor) y, cuando ese
-reloj cruza la hora de lanzamiento de una cadencia, pide su job (cap. 13, el reloj simulado y la
-hora de disponibilidad de los datos; L5, paso 5, el sensor y su cursor). El sensor
-reloj_simulado (planificacion.py) lee el reloj, llama a evaluar con el estado guardado en su
-cursor (EstadoReloj) y guarda el estado que evaluar devuelve. Lo que falta es evaluar, que decide
-qué lanzar. Sus reglas:
-
-- primera lectura (sin estado) o época nueva (el PMS se ha vuelto a generar): se fija la
-  referencia y no se lanza nada;
-- reloj que retrocede: no se lanza nada y el estado no cambia;
-- reloj parado (el mismo corte): no vence ninguna cadencia nueva;
-- reloj que avanza: vence cada cadencia cuyo próximo lanzamiento después del corte anterior
-  (Cadencia.lanzamiento, la misma hora de reloj que su planificación) ya ha llegado. Diez días
-  simulados de golpe dan una sola petición por cadencia, no diez;
-- con una corrida en marcha (ocupado) no se lanza nada: las vencidas se acumulan en «pendientes»,
-  sin repetirse, y salen en cuanto deja de estar ocupado. Un pendiente de una cadencia que ya no
-  existe se descarta;
-- cada petición lleva una run_key única, «<época>:<cadencia>:<corte en minutos>»: el mismo
-  sensor no lanza dos veces la misma clave. Van ordenadas por periodo (la diaria antes que la
-  semanal).
-
-Los instantes se comparan en UTC y los vencimientos se calculan en la hora local de Canarias: el
-día de 25 horas (octubre) y el de 23 (marzo) dan una sola diaria, ni dos ni ninguna.
-
-Mientras evaluar tenga su marca «COMPLETA», lanza NotImplementedError: las definiciones cargan,
-pero el tic del sensor falla con «completa …» y fallan las pruebas de la pieza
-(make -C platform l5-comprobar PIEZA=reloj). Al completarla, borra su marca."""
+Los instantes se comparan en UTC y los vencimientos se calculan en la hora local de Canarias:
+el día de 25 horas (octubre) y el de 23 (marzo) dan una sola diaria, ni dos ni ninguna."""
 
 from __future__ import annotations
 
@@ -102,12 +81,26 @@ def evaluar(
     cadencias: Sequence[Cadencia],
     ocupado: bool,
 ) -> tuple[list[Peticion], EstadoReloj]:
-    """Qué cadencias lanzar al ver el reloj en «corte», y el estado siguiente (con «corte» en la
-    hora de Canarias y, si se lanza, sin pendientes)."""
-    # COMPLETA: aplica las reglas del docstring del módulo, en ese orden. Pasa «corte» a la hora
-    # de Canarias con _local y compara instantes con _utc; Cadencia.lanzamiento(después_de) da el
-    # próximo lanzamiento de una cadencia y Cadencia.periodo, su orden.
-    raise NotImplementedError("completa reloj.evaluar (laboratorio L5, pieza reloj)")
+    """Qué cadencias lanzar al ver el reloj en «corte», y el estado siguiente."""
+    corte = _local(corte)
+    if estado is None or estado.epoca != epoca:
+        return [], EstadoReloj(epoca, corte)
+    if _utc(corte) < _utc(estado.corte):
+        return [], estado
+    por_nombre = {c.nombre: c for c in cadencias}
+    vencidas = (
+        {c.nombre for c in cadencias if _utc(c.lanzamiento(_local(estado.corte))) <= _utc(corte)}
+        if _utc(corte) > _utc(estado.corte)
+        else set()
+    )
+    pendientes = {n for n in estado.pendientes if n in por_nombre} | vencidas
+    if ocupado or not pendientes:
+        return [], EstadoReloj(epoca, corte, tuple(sorted(pendientes)))
+    orden = sorted(pendientes, key=lambda n: (por_nombre[n].periodo, n))
+    marca = corte.isoformat(timespec="minutes")
+    return [Peticion(por_nombre[n], f"{epoca}:{n}:{marca}") for n in orden], EstadoReloj(
+        epoca, corte
+    )
 
 
 def leer_reloj(

@@ -2,6 +2,7 @@
 # de atlantida.yml que responde del contenido; custodio: quien lo mantiene técnicamente. Cada KPI
 # tiene además su propio propietario en atlantida.yml. Dagster pone ese propietario a cada asset
 # de la capa.
+# También lo publica atlantida-orq gobierno (meta.propietario).
 version: 1
 capas:
   raw_pms: {propietario: datos, custodio: datos, descripcion: Copia fiel del PMS (ODS) con datos personales en claro}

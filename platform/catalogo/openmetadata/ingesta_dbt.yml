@@ -1,0 +1,21 @@
+# Ingesta de dbt en OpenMetadata (perfil full): descripciones, pruebas y linaje de modelos desde el
+# estado de la última construcción en prod (volumen dbt-estado) y el catálogo de make docs. Con el
+# mismo filtro que ingesta_dwh.yml: solo los marts y ml (el linaje empieza en los marts).
+source:
+  type: dbt
+  serviceName: atlantida_dwh
+  sourceConfig:
+    config:
+      type: DBT
+      dbtConfigSource:
+        dbtConfigType: local
+        dbtManifestFilePath: /datos/estado/prod/manifest.json
+        dbtCatalogFilePath: /datos/estado/prod/catalog.json
+        dbtRunResultsFilePath: /datos/estado/prod/run_results.json
+      schemaFilterPattern: {includes: ["^marts_.*$", "^ml$"]}
+sink: {type: metadata-rest, config: {}}
+workflowConfig:
+  openMetadataServerConfig:
+    hostPort: "${OPENMETADATA_URL}"
+    authProvider: openmetadata
+    securityConfig: {jwtToken: "${OPENMETADATA_JWT}"}

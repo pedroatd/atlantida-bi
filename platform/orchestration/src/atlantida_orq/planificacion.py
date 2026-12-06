@@ -43,6 +43,8 @@ HACE_MENSUAL = ["KPI e índice de logro"]
 # Lo que dice el sensor del reloj que sigue (la última definición manda).
 SIGUE = "Sigue el reloj del PMS del que cargas (con ORIGEN_PMS=api, el de la API del profesor)"
 SIN_RELOJ = "El PMS del que cargas aún no publica su reloj: no hay reloj que seguir."
+HACE_DIARIO += ["gobierno"]
+HACE_MENSUAL += ["gobierno"]
 
 
 def _enumera(partes: Sequence[str]) -> str:

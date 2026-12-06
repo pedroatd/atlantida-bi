@@ -1,0 +1,6 @@
+# Nunca a git: lo que genera dbt (dbt parse y make dev-prod) y el entorno de Python.
+.env
+target/
+logs/
+.venv/
+__pycache__/

@@ -1,0 +1,44 @@
+# Plantilla del contrato, las pruebas y el gobierno de tus marts (L6). Cópiala a models/marts/ del
+# kit del L4 y escribe una entrada por mart. Si ya describes tus marts en otro YAML, lleva allí
+# estas claves: dbt solo admite una descripción por modelo. En Huerta Común, por ejemplo,
+# dim_parcela (clave parcela_sk) y fct_riego (grano riego_id, clave ajena parcela_sk).
+version: 2
+models:
+  - name: dim_mi_entidad              # COMPLETA: tu dimensión (el nombre de modelo.yml del L4)
+    description: "COMPLETA: qué es una fila"
+    config:
+      contract: {enforced: true}      # dbt build falla si el SQL no da estas columnas y tipos
+      meta:
+        propietario: "COMPLETA: quién responde del contenido (una fila de seeds/propietarios.csv)"
+    columns:                          # todas las columnas del modelo, con su tipo de PostgreSQL
+      - name: mi_entidad_sk
+        data_type: bigint
+        description: "COMPLETA: la clave sustituta (−1, el miembro desconocido)"
+        # Cada prueba tiene severidad; por omisión, error. Para que una avise y deje seguir:
+        #   data_tests: [{unique: {config: {severity: warn}}}, not_null]
+        data_tests: [unique, not_null]
+      - name: mi_atributo
+        data_type: "COMPLETA: text, integer, numeric, date, timestamp with time zone…"
+        description: "COMPLETA: qué significa"
+  - name: fct_mi_proceso              # COMPLETA: tu hecho
+    description: "COMPLETA: una fila por…"
+    config:
+      contract: {enforced: true}
+      meta:
+        propietario: "COMPLETA: quién"
+    columns:
+      - name: mi_id                   # el grano: unique y not_null
+        data_type: bigint
+        description: "COMPLETA: qué identifica"
+        data_tests: [unique, not_null]
+      # Con un grano de varias columnas (en Huerta Común, riego_id y turno): not_null en cada
+      # una y, en el modelo (junto a columns:), un unique sobre la expresión, como hace
+      # _fuentes.yml del L4: data_tests: [{unique: {arguments: {column_name: "riego_id::text
+      # || '|' || turno::text"}}}]
+      - name: mi_entidad_sk           # cada clave ajena: relationships hacia su dimensión
+        data_type: bigint
+        description: "COMPLETA: a qué miembro de dim_mi_entidad apunta"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: "ref('dim_mi_entidad')", field: mi_entidad_sk}

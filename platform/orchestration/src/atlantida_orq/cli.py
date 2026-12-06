@@ -14,6 +14,35 @@ import psycopg
 
 # Las órdenes de las capas que llegan con su laboratorio (se añaden a la ayuda).
 ORDENES: list[str] = []
+ORDENES.append(
+    "atlantida-orq gobierno        # diccionario, propietarios y versiones de KPI en meta"
+    " (rol loader)"
+)
+
+
+def _gobierno(args) -> int:
+    import json
+
+    from atlantida_def import cargar_definicion
+    from atlantida_el.config import ConfigEL
+
+    from .conexiones import ruta_manifest
+    from .contratos import cargar_gobierno
+    from .gobierno import publicar
+
+    manifest = json.loads(ruta_manifest().read_text(encoding="utf-8"))
+    try:
+        r = publicar(
+            ConfigEL.desde_entorno().url_dwh, cargar_definicion(), manifest, cargar_gobierno()
+        )
+    except NotImplementedError as exc:  # una pieza del L6 sin completar: una línea, sin traza
+        print(f"ERROR: sin completar: {exc}".splitlines()[0], file=sys.stderr)
+        return 1
+    print(
+        f"Gobierno publicado en meta: {r.entradas} entradas del diccionario, {r.capas} capas con "
+        f"propietario, {r.versiones_nuevas} versiones de KPI nuevas."
+    )
+    return 0
 
 
 def _url(args) -> str:
@@ -77,6 +106,9 @@ def main(argv: list[str] | None = None) -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     sub = ap.add_subparsers(dest="orden", required=True)
+    sub.add_parser("gobierno", help="publica el gobierno del dato en meta").set_defaults(
+        funcion=_gobierno
+    )
     la = sub.add_parser("lanzar", help="lanza un job por la interfaz de Dagster (cola y daemon)")
     la.add_argument("--job", required=True)
     la.add_argument("--esperar", action="store_true")

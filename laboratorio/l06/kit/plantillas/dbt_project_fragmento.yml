@@ -1,0 +1,28 @@
+# Lo que añades a dbt_project.yml del kit del L4 en el L6 (a mano: junta cada clave con la que ya
+# tienes; models: proyecto: ya existe). En Huerta Común, por ejemplo, la carga es diaria y tarda
+# media hora: riego avisa a las 25 horas (la carga de hoy no ha llegado) y es un error a las 30.
+# Con un plazo menor que el periodo de la carga más lo que tarda, la frescura fallaría cada día.
+models:
+  proyecto:
+    marts:
+      +persist_docs: {relation: true, columns: true}   # las descripciones, como comentarios en la base
+    meta:                                               # models/meta/: meta_diccionario
+      +schema: meta
+      +materialized: table
+
+seeds:
+  proyecto:
+    +schema: meta                                       # seeds/propietarios.csv → meta.propietarios
+
+sources:
+  proyecto:
+    staging:          # la carpeta de models/ donde está _fuentes.yml (lo escribe make fuentes)
+      raw:            # la fuente; debajo, una entrada por tabla con plazos distintos
+        +freshness:   # COMPLETA: los plazos de calidad.yml (period: minute, hour o day); estos
+                      # son los de riego en Huerta Común, no un valor recomendado
+          warn_after: {count: 25, period: hour}
+          error_after: {count: 30, period: hour}
+        # mi_tabla:
+        #   +freshness:
+        #     warn_after: {count: 2, period: hour}
+        #     error_after: {count: 6, period: hour}

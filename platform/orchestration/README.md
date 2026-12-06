@@ -50,6 +50,7 @@ Recorrido:
   - `meta`: la carga registrada en `meta.carga`;
   - `ml`, si aparece: las tablas de `ml` que lee el almacén y que ningún asset de tu copia de la plataforma escribe
     (las escribe una capa que aún no tienes); se ven como assets externos, sin materializar.
+  - `gobierno`: el diccionario, los propietarios y las versiones de los KPI en `meta` (ver «Gobierno»).
 - **Lineage**: el linaje completo, desde el PMS. Pulsa un asset para ver de quién depende y quién depende de él.
 - **Runs**: cada corrida, con su registro paso a paso y su duración.
 - **Automation**: planificaciones y sensor, con su estado.
@@ -187,6 +188,84 @@ Construye en esquemas `dev_*` (`dev_staging`, `dev_marts_core`…) solo los mode
 (`state:modified+`); lo demás se toma del almacén de producción con `--defer`, apoyándose en el *manifest* de la última
 construcción. Dagster trabaja siempre en `prod`.
 
+## Gobierno
+
+Necesita el almacén construido: ejecuta antes `make pipeline` o `make orquestar`.
+
+`make gobierno` publica en el esquema `meta` el diccionario de datos y las versiones de los KPI (también lo hace el
+job `pipeline_diario`). Consúltalos con `make psql-dwh`:
+
+```sql
+select tipo, nombre, formula from meta.diccionario where tipo = 'kpi' order by nombre;
+select kpi_id, version_definicion, vigente_desde, vigente_hasta from meta.kpi_version order by kpi_id, vigente_desde;
+select * from meta.propietario order by esquema;
+```
+
+- `meta.diccionario`: qué significa cada medida, KPI, tabla y columna documentada, con su fórmula y su propietario.
+- `meta.kpi_version`: una fila por KPI y versión de la definición. Si una fórmula cambia en `atlantida.yml`, aparece una
+  fila nueva y la anterior queda cerrada (`vigente_hasta`): así se ve **cuándo** cambió y qué decía antes. La primera
+  publicación registra cada KPI con la versión vigente del documento. Publicar desde una versión anterior de
+  `atlantida.yml` (otra rama, una imagen antigua) se rechaza, y una versión ya publicada no se reescribe.
+- `meta.propietario`: quién responde de cada capa. Los propietarios también se ven en la ficha de cada asset de Dagster.
+  Es el propietario **de la capa** (su esquema), no del KPI: un mart puede servir un KPI cuyo propietario es otro. Por
+  ejemplo, `marts_experiencia` es de `dir_hotel` aunque `exp_repeticion_mensual` sirva la tasa de repetición, que en
+  `atlantida.yml` es de `marketing`. El propietario de cada KPI está en `meta.diccionario` (tipo `kpi`).
+
+Si `make gobierno` (o el asset `gobierno`) dice «sin completar: completa …», la pieza `versiones` del L6 está sin
+completar: no se publica nada en `meta` (una sola transacción) y el resto de la corrida sigue.
+
+### Contrato de la fuente
+
+El check `esquema` (uno por tabla de `raw_pms`, del *multi asset check* `esquema_cargas_pms`) compara las columnas de
+cada tabla cargada con el contrato de la fuente, `platform/definicion/contrato_pms.yml`. Solo mira nombres, nunca
+valores:
+
+- si falta una columna del contrato, falla con severidad ERROR (no detiene la corrida): lo que la usa se quedaría sin
+  ella;
+- si sobra una, aviso (WARN): la fuente ha cambiado y el contrato aún no lo recoge;
+- una tabla sin cargar no incumple nada: se comprueba tras la primera carga;
+- las columnas técnicas de la carga, las que empiezan por `_` (`_dlt_id`, `_loaded_at`, `_origen`), no cuentan.
+
+Lee `information_schema.columns` con el rol `loader`. La regla está en `src/atlantida_orq/esquema.py`.
+
+### Privacidad
+
+El check `sin_datos_personales` (uno por *mart*) revisa cada columna entera si el *mart* tiene hasta 2 000 filas y, si
+tiene más, 2 000 filas al azar (las primeras serían siempre las más antiguas). Lee como `bi_reader`, el rol de los
+consumidores:
+
+- una columna cuyo nombre es de un dato personal solo puede guardar seudónimos (64 caracteres hexadecimales, como los
+  de la macro `seudonimo` de dbt);
+- ningún texto corto puede tener forma de correo o de teléfono. El texto libre (largo) queda fuera, salvo que lo pidas.
+
+Si falla, la descripción nombra el esquema, la tabla, la columna y cuántos valores de la muestra, **nunca el valor**.
+Revisa los esquemas `marts_*`; `meta` no, porque lo escribe el propio gobierno. No depende del asset `gobierno`: se
+evalúa aunque este falle.
+
+`contratos/privacidad.yml` es tuyo: la lista `personales` (los nombres de dato personal de la ficha del huésped en el
+PMS, los que les da *staging* y sus equivalentes en castellano), `texto_libre` y `esquemas`. Detecta una fuga, no la
+impide: el *mart* ya está construido y concedido a `bi_reader` cuando se evalúa. Como con `calidad.yml`, cambia algo, reconstruye la imagen con `make up` y observa qué
+checks cambian. La regla está en `src/atlantida_orq/privacidad.py`.
+
+### Minimización
+
+El check `minimizacion` (uno por *mart*, con la misma muestra y el mismo rol) mira otra cosa: un seudónimo no es un dato
+en claro, pero un *mart* solo debería guardarlo si hace falta. Avisa de cada columna cuyos valores son todos seudónimos
+(64 caracteres hexadecimales en minúsculas) y que no tiene un motivo en la clave opcional `seudonimos_permitidos` de
+`contratos/privacidad.yml`, un mapa de `esquema.tabla.columna` a su motivo:
+
+```yaml
+seudonimos_permitidos:
+  marts_core.mi_mart.huesped_ref: enlaza las estancias de un mismo huésped sin guardar quién es
+```
+
+Sin la clave, no hay ninguna columna permitida. Un motivo vacío, o una lista en lugar de un mapa, es un error al cargar
+el fichero. El AVISO («AVISO minimización en `esquema.tabla`: …») es un aviso, no una fuga: nombra la tabla y las
+columnas, nunca un valor, y pregunta si el seudónimo hace falta en el *mart*. Si hace falta, declara su motivo; si no,
+quítalo del modelo. Los *marts* de la referencia no guardan seudónimos y no lo dan.
+
+Los tres checks se evalúan en la corrida diaria (`make orquestar`) o con «Execute all» en la pestaña *Checks* del
+asset («Execute», en un check suelto). Si una de las dos piezas está sin completar, su check queda en aviso «sin completar: completa …».
 
 
 ## Seguridad
@@ -215,6 +294,7 @@ primera corrida y no depende de la escala de los datos: con una escala baja la p
 con los datos completos. Se acorta con `RS_TARIFAS_DESDE`, que explica el [README de las cargas](../el/README.md).
 
 Una corrida de Dagster tarda algo más que `make pipeline` porque además pasa las comprobaciones de calidad.
+También publica el gobierno del dato.
 Con el reloj simulado avanzando y el sensor activo, las corridas pueden ir casi seguidas: como mucho una en marcha
 y otra en cola.
 
@@ -223,7 +303,11 @@ y otra en cola.
 Con el perfil `lite` puedes explorar qué hay en el almacén con la interfaz de Dagster (assets, linaje y propietarios) y
 con `make docs`, que genera la documentación de dbt (catálogo y linaje) en `platform/lakehouse/docs/index.html`
 (necesita el almacén construido; ábrela en el navegador).
+La tabla `meta.diccionario` (apartado «Gobierno») es otra forma.
 
+El perfil `full` añade **OpenMetadata**, un catálogo completo. No se instala solo: necesita unos 8 GB de RAM más. Las
+instrucciones (`make openmetadata-instalar`, crear el token y `make openmetadata-ingestar`) están en
+[`platform/catalogo/openmetadata/README.md`](../catalogo/openmetadata/README.md).
 
 ## Si algo falla
 

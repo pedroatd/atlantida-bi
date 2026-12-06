@@ -1,0 +1,15 @@
+# Contrato de privacidad de los marts (capítulo 16: seudonimización y minimización). Lo comprueba
+# el asset check sin_datos_personales sobre una muestra de cada mart que lee bi_reader. Es un
+# fichero tuyo: cámbialo, reconstruye la imagen con make up y observa qué checks cambian.
+version: 1
+# Columnas con nombre de dato personal: en un mart solo pueden guardar seudónimos (64
+# hexadecimales). Son las de la ficha del huésped en el PMS (raw_pms.guest), los nombres que les
+# da staging (stg_pms__huespedes) y sus equivalentes en castellano: un mart no lee raw_pms, así
+# que una fuga llegaría con uno de estos. «nombre» no está: lo usan columnas legítimas (hoteles…).
+personales: [first_name, last_name, email, phone, document_id, birth_date,
+             nombre_n, apellidos_n, email_n, telefono_n, documento_n,
+             apellidos, correo, telefono, documento, fecha_nacimiento]
+# Texto libre (largo): fuera por omisión; true revisa también si tiene forma de correo o teléfono.
+texto_libre: false
+# Esquemas revisados (patrones): los marts. meta no, porque lo escribe el propio gobierno.
+esquemas: [marts_*]
