@@ -1,0 +1,34 @@
+[project]
+name = "atlantida-orq"
+version = "0.1.0"
+description = "Orquestación de Atlántida Hoteles con Dagster: cargas y almacén como assets, con su calidad y su planificación"
+readme = "README.md"
+requires-python = "==3.12.*"
+dependencies = [
+  "atlantida-def", "atlantida-el", "atlantida-dbt",
+  "dagster==1.13.25", "dagster-webserver==1.13.25", "dagster-postgres==0.29.25",
+  "dagster-dbt==0.29.25",
+  # 2.1 usa psycopg 3 por omisión y Dagster emite NOTIFY con parámetros, que psycopg 3 rechaza.
+  "sqlalchemy==2.0.49",
+  "httpx==0.28.1", "psycopg[binary]==3.3.6", "pyyaml==6.0.3",
+]
+
+[project.scripts]
+atlantida-orq = "atlantida_orq.cli:main"
+
+[build-system]
+requires = ["hatchling==1.32.4"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/atlantida_orq"]
+
+# Los contratos de calidad y gobierno viajan dentro de la rueda (los leen los checks y el
+# diccionario dentro de la imagen); en el repositorio están a la vista en contratos/.
+[tool.hatch.build.targets.wheel.force-include]
+"contratos" = "atlantida_orq/contratos"
+
+[tool.uv.sources]
+atlantida-def = { workspace = true }
+atlantida-el = { workspace = true }
+atlantida-dbt = { workspace = true }

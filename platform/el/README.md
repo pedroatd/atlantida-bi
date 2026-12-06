@@ -98,7 +98,7 @@ Una tabla cuya clave admite valores nulos (`rate_restriction`) no se puede combi
 vuelve a leer entera en cada carga.
 
 Después de `make reseed`, las fechas `updated_at` del PMS son las de la simulación, no las del
-momento de sembrar: si la resiembra cambia los datos (otra escala, semilla o patrones), la carga
+momento de sembrar: si la resiembra cambia los datos (otra escala, semilla o configuración), la carga
 incremental no los ve como nuevos. En ese caso, carga desde cero: `make pipeline REINICIAR=1`.
 Si solo cambió la huella (por ejemplo, una versión nueva de `atlantida.yml`) con los mismos datos,
 basta `make pipeline`.

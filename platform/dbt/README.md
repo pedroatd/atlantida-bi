@@ -121,6 +121,9 @@ Construye en esquemas `dev_*` solo los modelos modificados y lo que depende de e
 almacén de producción (`--defer`, con el *manifest* de la última construcción).
 
 
+Dagster trabaja siempre en `prod`. Detalles en `platform/orchestration/README.md`.
+
+
 ## SCD2 y `make historico`
 
 Una **SCD2** (*slowly changing dimension* tipo 2) guarda una fila por cada versión de un dato, con

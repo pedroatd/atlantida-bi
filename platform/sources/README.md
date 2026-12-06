@@ -81,6 +81,6 @@ reproducibles (misma petición, misma respuesta), salvo los 503. Variables: `RS_
 `RS_FAULT_RATE`, `RS_CAMBIO_FORMATO` y `RS_SEED`; si no se definen en `.env`, el servicio usa sus valores por
 defecto (que no se publican aquí: son parte de lo que hay que descubrir).
 
-`/salud` y `/competidores` no tienen fallos inyectados: siempre responden. En `/compset_diario`, `desde`
+`/salud` siempre responde, para comprobar el servicio. En `/compset_diario`, `desde`
 no puede ser posterior a `hasta` y el rango máximo es de 400 días (error 422 en otro caso). Los
 valores ausentes se entregan como `null`.

@@ -1,0 +1,50 @@
+# Instancia de Dagster de la plataforma (la leen dagster-codigo, dagster-web y dagster-daemon).
+# Historial de corridas, eventos, planificaciones y sensores en la base «dagster» del servidor del
+# DWH (rol orquestador), no en ficheros: sobrevive a recrear los contenedores. Sin telemetría.
+storage:
+  postgres:
+    postgres_db:
+      hostname: {env: DAGSTER_PG_HOST}
+      port: {env: DAGSTER_PG_PORT}
+      db_name: {env: DAGSTER_PG_DB}
+      username: {env: DAGSTER_PG_USER}
+      password: {env: DAGSTER_PG_PASSWORD}
+# Una corrida a la vez: el almacén no admite dos cargas simultáneas (además hay un cerrojo) y un
+# portátil no tiene memoria para dos. También la vigilancia horaria espera su turno: con una carga
+# larga, sus checks se retrasan hasta que termine.
+run_coordinator:
+  module: dagster._core.run_coordinator
+  class: QueuedRunCoordinator
+  config:
+    max_concurrent_runs: 1
+    tag_concurrency_limits:
+      - {key: atlantida/pipeline, value: si, limit: 1}
+# Las corridas se lanzan en el servidor de código (dagster-codigo), el único con credenciales.
+run_launcher:
+  module: dagster._core.launcher
+  class: DefaultRunLauncher
+compute_logs:
+  module: dagster._core.storage.local_compute_log_manager
+  class: LocalComputeLogManager
+  config:
+    base_dir: /opt/dagster/datos/registros
+local_artifact_storage:
+  module: dagster._core.storage.root
+  class: LocalArtifactStorage
+  config:
+    base_dir: /opt/dagster/datos/artefactos
+retention:
+  schedule: {purge_after_days: 7}
+  sensor:
+    purge_after_days: {skipped: 1, failure: 7, success: 7}
+# Una corrida que pasa de dos horas se da por fallida: si su proceso desapareció (dagster-codigo
+# recreado con ella en marcha), seguiría en STARTED y ocuparía la cola para siempre.
+run_monitoring:
+  enabled: true
+  start_timeout_seconds: 180
+  max_resume_run_attempts: 0
+  max_runtime_seconds: 7200
+telemetry:
+  enabled: false
+nux:
+  enabled: false

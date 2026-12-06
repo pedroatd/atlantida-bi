@@ -24,6 +24,10 @@ comprobarlo.
 - `make` (en macOS, `xcode-select --install`; en Windows, dentro de WSL2: `sudo apt install make`).
 - `git`.
 - [uv](https://docs.astral.sh/uv/), para el entorno de Python 3.12 y las pruebas.
+- 8 GB de memoria, con al menos 4 GB para Docker (en WSL2, Linux ve por omisión la mitad de la
+  del equipo; se cambia en `.wslconfig`, como explica el L0). Con 8 GB, no levantes otras pilas a
+  la vez: si instalaste Airbyte en el L3 y no lo estás usando, páralo con
+  `docker stop airbyte-abctl-control-plane`.
 
 En Windows con WSL2, clona el repositorio dentro del sistema de ficheros de Linux (por ejemplo, en
 `~/`), no en `/mnt/c`: es mucho más rápido y evita problemas de permisos.

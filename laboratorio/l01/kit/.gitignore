@@ -1,0 +1,5 @@
+# Nunca a git: los perfiles (llevan valores de tus datos) y el entorno de Python.
+perfil/
+perfil-atlantida/
+.venv/
+__pycache__/

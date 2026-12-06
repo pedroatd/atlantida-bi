@@ -57,23 +57,33 @@ def _dbt(args) -> int:
 
 
 def _manifest(args) -> int:
-    from .estado import generar_manifest_codigo
+    from . import estado
 
-    print(f"escrito: {generar_manifest_codigo()}")
+    try:
+        print(f"escrito: {estado.generar_manifest_codigo()}")
+    except estado.ManifestIncompleto as exc:
+        # una línea y código 1: en la imagen, el RUN falla y BuildKit no guarda la capa (I2); la
+        # orden que lo repite es la que construye la imagen
+        print(f"FALLO manifest: {exc}; vuelve a ejecutar make up", file=sys.stderr)
+        return 1
     return 0
 
 
 def _estado_prod(args) -> int:
     import os
 
-    from .estado import generar_estado_prod
+    from . import estado
     from .rutas import estado_prod
 
     existente = estado_prod() / "manifest.json"
     if existente.is_file() and not args.forzar:
         print(f"Ya hay un estado de prod ({existente}): no se toca. Usa --forzar para sustituirlo.")
         return 0
-    print(f"escrito: {generar_estado_prod(os.environ, forzar=args.forzar)}")
+    try:
+        print(f"escrito: {estado.generar_estado_prod(os.environ, forzar=args.forzar)}")
+    except estado.ManifestIncompleto as exc:
+        print(f"FALLO manifest: {exc}", file=sys.stderr)
+        return 1
     return 0
 
 

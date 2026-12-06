@@ -1,0 +1,19 @@
+# Gobierno del dato por capa (esquema del DWH, contrato C4; capítulo 16). propietario: el actor
+# de atlantida.yml que responde del contenido; custodio: quien lo mantiene técnicamente. Cada KPI
+# tiene además su propio propietario en atlantida.yml. Dagster pone ese propietario a cada asset
+# de la capa.
+version: 1
+capas:
+  raw_pms: {propietario: datos, custodio: datos, descripcion: Copia fiel del PMS (ODS) con datos personales en claro}
+  raw_ext: {propietario: datos, custodio: datos, descripcion: Fuentes externas tal como llegan}
+  staging: {propietario: datos, custodio: datos, descripcion: "Nombres en español, tipos normalizados y seudónimos"}
+  snapshots: {propietario: datos, custodio: datos, descripcion: "Historia SCD2 de hoteles, huéspedes y reservas"}
+  intermediate: {propietario: datos, custodio: datos, descripcion: Lógica de negocio reutilizable y golden record}
+  marts_core: {propietario: datos, custodio: datos, descripcion: Constelación de hechos y dimensiones conformadas}
+  marts_revenue: {propietario: revenue, custodio: datos, descripcion: Mart del revenue manager}
+  marts_marketing: {propietario: marketing, custodio: datos, descripcion: Mart de la dirección de marketing}
+  marts_experiencia: {propietario: dir_hotel, custodio: datos, descripcion: Mart de experiencia del huésped}
+  marts_kpi: {propietario: direccion, custodio: datos, descripcion: KPI e índice de logro de los objetivos}
+  vault: {propietario: datos, custodio: datos, descripcion: Data Vault didáctico}
+  ml: {propietario: datos, custodio: datos, descripcion: Salidas del módulo de IA}
+  meta: {propietario: datos, custodio: datos, descripcion: Metadatos de cargas y gobierno}

@@ -12,6 +12,23 @@ x-postgres: &postgres
   shm_size: 256mb  # /dev/shm de Docker (64 MB) se queda corto para consultas paralelas
 
 
+# Dagster (perfil lite): tres servicios con la imagen de las cargas. dagster-codigo carga el
+# código una vez y ejecuta las corridas (único con credenciales: las del almacén, las del PMS y
+# las que pidan las capas posteriores); dagster-web (interfaz) y dagster-daemon (planificaciones,
+# sensor y cola) le piden el código por gRPC y solo conocen la base de Dagster.
+x-dagster: &dagster
+  image: ${IMAGEN_ELT:-atlantida-elt:0.4.0}
+  pull_policy: never  # la construye make imagen (make up)
+  profiles: ["lite", "ai", "full"]
+  restart: unless-stopped
+  environment: &entorno-dagster
+    DAGSTER_PG_HOST: dwh
+    DAGSTER_PG_PORT: "5432"
+    DAGSTER_PG_DB: dagster
+    DAGSTER_PG_USER: orquestador
+    DAGSTER_PG_PASSWORD: ${ORQUESTADOR_PASSWORD}
+  volumes: ["dagster-datos:/opt/dagster/datos"]
+  depends_on: { dwh: { condition: service_healthy } }
 
 # RS_URL por omisión: sin el simulador (edición del alumnado), solo la de .env (la URL del rate
 # shopper que da el profesor); con él, la del rate shopper local (lo fija el bloque del elt).
@@ -44,6 +61,7 @@ services:
       TRANSFORMER_PASSWORD: ${TRANSFORMER_PASSWORD}
       ML_WRITER_PASSWORD: ${ML_WRITER_PASSWORD}
       BI_READER_PASSWORD: ${BI_READER_PASSWORD}
+      ORQUESTADOR_PASSWORD: ${ORQUESTADOR_PASSWORD}
     ports: ["127.0.0.1:${DWH_PORT:-5434}:5432"]
     command: ["postgres", "-c", "shared_buffers=512MB", "-c", "work_mem=64MB"]
     # dbt construye con 4 hilos y cada consulta paralela reserva memoria compartida (hash joins):
@@ -105,6 +123,8 @@ services:
       ORIGEN_PMS: ${ORIGEN_PMS:-pms}
       SIM_API_URL: ${SIM_API_URL:-}
       SIM_API_TOKEN: ${SIM_API_TOKEN:-}
+      # Segundos que la carga desde la API espera, como mucho, a que avance el corte (vacía, 60).
+      EL_ESPERA_CORTE: ${EL_ESPERA_CORTE:-}
       RS_TOKEN: ${RS_TOKEN:-}
       RS_REINTENTOS: ${RS_REINTENTOS:-4}
       RS_TARIFAS_DESDE: ${RS_TARIFAS_DESDE:-}
@@ -116,6 +136,85 @@ services:
       pms-db: { condition: service_healthy }
       dwh: { condition: service_healthy }
 
+  dagster-codigo:
+    <<: *dagster
+    command: ["dagster", "api", "grpc", "-h", "0.0.0.0", "-p", "4000", "-m", "atlantida_orq.definiciones"]
+    # Dimensionado para dbt a escala 1: medido ~230 MiB en reposo y pico ~1,1 GiB en la primera
+    # corrida completa (cargas y dbt); con la IA (pipeline_diario), pico ~1 GiB.
+    mem_limit: 3g
+    mem_reservation: 512m
+    environment:
+      <<: [*entorno-dagster, *rs-externo]
+      PMS_HOST: pms-db
+      PMS_PORT_INTERNO: "5432"
+      PMS_DB: ${PMS_DB}
+      PMS_EL_USER: ${PMS_EL_USER:-}
+      PMS_EL_PASSWORD: ${PMS_EL_PASSWORD:-}
+      DWH_HOST: dwh
+      DWH_PORT_INTERNO: "5432"
+      DWH_DB: ${DWH_DB}
+      LOADER_PASSWORD: ${LOADER_PASSWORD}
+      TRANSFORMER_PASSWORD: ${TRANSFORMER_PASSWORD}
+      BI_READER_PASSWORD: ${BI_READER_PASSWORD}
+      DWH_SEUDONIMO_SAL: ${DWH_SEUDONIMO_SAL:-}
+      ORIGEN_PMS: ${ORIGEN_PMS:-pms}
+      SIM_API_URL: ${SIM_API_URL:-}
+      SIM_API_TOKEN: ${SIM_API_TOKEN:-}
+      EL_ESPERA_CORTE: ${EL_ESPERA_CORTE:-}
+      RS_TOKEN: ${RS_TOKEN:-}
+      RS_REINTENTOS: ${RS_REINTENTOS:-4}
+      RS_TARIFAS_DESDE: ${RS_TARIFAS_DESDE:-}
+      MOTOR_EL: dlt
+    volumes:
+      - dagster-datos:/opt/dagster/datos
+      - lakehouse:/datos/lakehouse
+      - dbt-estado:/datos/estado
+    depends_on:
+      dwh: { condition: service_healthy }
+      pms-db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "dagster", "api", "grpc-health-check", "-p", "4000"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 90s
+
+  dagster-web:
+    <<: *dagster
+    command: ["dagster-webserver", "-h", "0.0.0.0", "-p", "3000", "-w", "/opt/dagster/home/workspace.yaml"]
+    # Sin dominios de búsqueda del anfitrión: si no, cada consulta de gRPC a dagster-codigo sale
+    # también como «dagster-codigo.<dominio del anfitrión>» hacia el DNS externo.
+    dns_search: ["."]
+    mem_limit: 384m  # medido a escala 1: ~135 MiB, pico ~160 MiB
+    mem_reservation: 160m
+    ports: ["127.0.0.1:${DAGSTER_PORT:-3000}:3000"]
+    depends_on: { dagster-codigo: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3000/server_info', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  dagster-daemon:
+    <<: *dagster
+    command: ["dagster-daemon", "run", "-w", "/opt/dagster/home/workspace.yaml"]
+    dns_search: ["."]  # como dagster-web
+    # Medido a escala 1: ~150 MiB, con picos de ~250 MiB cada 30 s (el healthcheck es otro proceso
+    # de Python que cuenta en el mismo límite).
+    mem_limit: 512m
+    mem_reservation: 160m
+    # Después de la web: la primera vez, los dos crearían a la vez las tablas de Dagster.
+    depends_on:
+      dagster-codigo: { condition: service_healthy }
+      dagster-web: { condition: service_healthy }
+    # Latido reciente del daemon en la base de Dagster (un daemon que se reinicia en bucle no es sano).
+    healthcheck:
+      test: ["CMD", "dagster-daemon", "liveness-check"]
+      interval: 30s
+      timeout: 20s
+      retries: 5
+      start_period: 120s
 
 
 
@@ -125,4 +224,5 @@ volumes:
   pms-data:
   dwh-data:
   dbt-estado:
+  dagster-datos:
   lakehouse:

@@ -366,6 +366,10 @@ def contenidos() -> dict[str, str]:
 DESTINO_VIZ = PROYECTO.parent / "viz" / "superset"
 """Destino de la capa semántica de Superset: el generador nunca escribe fuera del destino que
 recibe (ni con rutas relativas con «..» desde el proyecto dbt)."""
+# Edición del alumnado antes del L9: sin platform/viz no hay capa de Superset que generar ni
+# comprobar (cli._generar lee DESTINO_VIZ al llamarse).
+if not DESTINO_VIZ.parent.is_dir():
+    DESTINO_VIZ = None
 
 
 def contenidos_viz() -> dict[str, str]:

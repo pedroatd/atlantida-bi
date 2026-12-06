@@ -1,0 +1,33 @@
+# Catálogo de las fuentes externas de tu proyecto: qué se descarga, de dónde, con qué licencia y
+# cómo se une a tus datos. Sustituye los dos ejemplos por tus fuentes (cada «COMPLETA») y
+# compruébalo con `make comprobar`.
+version: 1                               # versión del formato del catálogo (siempre 1)
+fuentes:
+  - nombre: mi_fuente_csv                # identificador: minúsculas, dígitos y _ (tabla ext_<nombre> en el L3)
+    proveedor: COMPLETA                  # quién publica los datos (organismo, empresa…)
+    url: https://COMPLETA.invalid/datos.csv   # dirección de la descarga, sin claves
+    parametros:                          # opcional: parámetros de la URL (?periodo=2031…)
+      periodo: COMPLETA
+    formato: csv                         # csv o json: lo que responde la url
+    licencia: COMPLETA                   # p. ej. CC BY 4.0, o las condiciones de reutilización del proveedor
+    atribucion: COMPLETA                 # el texto con el que la licencia pide citar la fuente
+    frecuencia: anual                    # cada cuánto publica: diaria, semanal, mensual, trimestral, anual, irregular o unica
+    grano: COMPLETA                      # qué es una fila, p. ej. «distrito × año» o «día»
+    clave: [COMPLETA]                    # columnas del CSV que identifican cada fila
+    union:                               # cómo se une a tus datos: una entrada por unión
+      - columna: COMPLETA                #   columna del CSV de la fuente
+        con: COMPLETA.columna            #   tabla.columna de tus datos (tabla = nombre de tu CSV)
+  - nombre: mi_fuente_json
+    proveedor: COMPLETA
+    url: https://COMPLETA.invalid/api/datos
+    formato: json                        # JSON: completa registros() en descargar.py
+    licencia: COMPLETA
+    atribucion: COMPLETA
+    frecuencia: mensual
+    grano: COMPLETA
+    clave: [COMPLETA]
+    union:
+      - columna: COMPLETA
+        con: COMPLETA.columna
+    clave_api: PROVEEDOR_CLAVE_API       # opcional: NOMBRE de la variable de .env con tu clave, nunca la clave
+    # parametro_clave: api_key           # opcional: parámetro de la URL en el que va la clave (api_key)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
@@ -35,16 +36,68 @@ from .fuente_externa import (
     fuente_externa,
 )
 from .fuente_pms import fuente_pms
+from .integridad import contar_huerfanas, nombres, relaciones_del_contrato
 from .secretos import enmascarar
 
 NOMBRE_PMS = "atlantida_pms"
 NOMBRE_EXT = "atlantida_ext"
 
 
+PASADAS_MAXIMAS: int = 3
+"""Pasadas de una carga del PMS como mucho: la 1.ª y hasta dos más si quedan filas sin su madre."""
+ESPERA_SONDEO: float = 2.0
+"""Segundos entre dos lecturas del corte del PMS servido mientras se espera a que avance."""
+SONDEO_TIMEOUT: float = 10.0
+"""Segundos como mucho de cada petición a /v1/salud durante la espera (y nunca más de lo que queda
+de la espera, con un mínimo de SONDEO_MINIMO): un /v1/salud colgado no alarga la espera."""
+SONDEO_MINIMO: float = 1.0
+MENSAJE_ESPERA = (
+    "Quedan filas sin su madre en raw_pms: se espera a que el PMS servido avance su corte para "
+    "completarlas."
+)
+CONSEJO_HUERFANAS = (
+    "pueden completarse en una carga posterior, cuando el PMS avance; si persisten, compruébalo "
+    "con atlantida-el integridad y vuelve a cargar desde cero (atlantida-el cargar --solo pms "
+    "--reiniciar)"
+)
+"""Lo que se hace con las filas sin su madre que quedan tras las pasadas, sin prometer que la
+próxima carga las complete (una fila confirmada por debajo del cursor no vuelve a leerse) y sin
+cifras (GR27). Lo usan el AVISO de atlantida-el cargar y el de Dagster."""
+
+
 @dataclass
 class ResultadoCarga:
     filas: dict[str, int] = field(default_factory=dict)
     load_ids: list[str] = field(default_factory=list)
+    pasadas: int = 1
+    huerfanas: list[str] = field(default_factory=list)  # nombres de relación, sin recuentos
+
+
+def espera_corte() -> int:
+    """Segundos que una carga desde la API espera, como mucho, a que avance el corte antes de
+    otra pasada (EL_ESPERA_CORTE; vacía o sin fijar, 60). Los contenedores de la plataforma
+    (make el, Dagster) la reciben de platform/.env por compose.yaml: tras cambiarla, recrea los
+    contenedores con make -C platform up."""
+    valor = (os.environ.get("EL_ESPERA_CORTE") or "60").strip()
+    if not valor.isdigit():
+        raise ValueError(
+            f"EL_ESPERA_CORTE debe ser un número entero de segundos mayor o igual que 0, no "
+            f"{valor!r}: corrígela en platform/.env (o en el entorno desde el que ejecutas "
+            "atlantida-el) y recrea los contenedores con make -C platform up."
+        )
+    return int(valor)
+
+
+def aviso_huerfanas(r: ResultadoCarga) -> str | None:
+    """El AVISO de una carga que terminó con filas sin su madre: los nombres de las relaciones y
+    el número de pasadas, nada más (ni recuentos, ni ids, ni fechas)."""
+    if not r.huerfanas:
+        return None
+    pasadas = f"{r.pasadas} pasada{'s' if r.pasadas != 1 else ''}"
+    return (
+        f"AVISO carga: tras {pasadas} quedan filas sin su madre en {', '.join(r.huerfanas)}; "
+        f"{CONSEJO_HUERFANAS}"
+    )
 
 
 Definicion = tuple[dict[str, dict], str, tuple[str, ...]]  # (hints, disposición, clave)
@@ -164,7 +217,12 @@ def _ejecutar(
     estado_de: Callable[[str], str] = lambda t: "ok",
     detalle_de: Callable[[str], dict] = lambda t: {},
     definiciones: dict[str, Definicion] | None = None,
+    al_terminar: Callable[[], dict] = dict,
 ) -> ResultadoCarga:
+    """`al_terminar` se llama tras cargar, antes de cerrar las filas de meta.carga: lo que
+    devuelve va al detalle de todas (p. ej., las relaciones que quedan sin madre). Va fuera del
+    try de la carga: si falla, la carga ya terminó, así que sus filas se cierran en su estado
+    (sin ese detalle) y el error se propaga después."""
     ids = {t: meta.abrir(config.url_dwh, fuente_meta, t) for t in tablas}
     try:
         # reiniciar: vacía las tablas y el estado incremental (drop_data, no DROP TABLE: las vistas
@@ -192,6 +250,11 @@ def _ejecutar(
         if isinstance(raiz, ErrorDeCarga):
             raise raiz from exc
         raise
+    fallo: Exception | None = None
+    try:
+        comun = al_terminar()
+    except Exception as exc:
+        comun, fallo = {}, exc
     for t, i in ids.items():
         detalle = {
             "pipeline": pipeline.pipeline_name,
@@ -199,8 +262,11 @@ def _ejecutar(
             "reiniciar": reiniciar,
             **({"filas_tabla": totales[t]} if t in totales else {}),
             **detalle_de(t),
+            **comun,
         }
         meta.cerrar(config.url_dwh, i, estado_de(t), res.filas[t], detalle)
+    if fallo is not None:
+        raise fallo
     return res
 
 
@@ -219,16 +285,102 @@ def _definiciones(tablas) -> dict[str, Definicion]:
     }
 
 
+class _SinTiempo(Exception):
+    """Se acabó el tiempo de la espera del corte en mitad de los reintentos de un sondeo."""
+
+
+def _sondeo_acotado(
+    url: str,
+    token: str,
+    http: httpx.Client | None,
+    dormir: Callable[[float], None],
+    reloj: Callable[[], float],
+) -> Callable[[float], str]:
+    """Una lectura del corte (/v1/salud) que no pasa de `restante` segundos más SONDEO_TIMEOUT:
+    cada petición lleva un timeout de min(SONDEO_TIMEOUT, restante) (al menos SONDEO_MINIMO) y las
+    pausas de los reintentos se recortan a lo que queda; sin tiempo, _SinTiempo. Usa un cliente
+    de la API nuevo con el httpx.Client de la carga (`http`, con su timeout cambiado solo durante
+    el sondeo) o con uno propio."""
+
+    def sondear(restante: float) -> str:
+        fin = reloj() + restante
+
+        def dormir_acotado(segundos: float) -> None:
+            queda = fin - reloj()
+            if queda <= 0:
+                raise _SinTiempo
+            dormir(min(segundos, queda))
+
+        plazo = httpx.Timeout(max(min(SONDEO_TIMEOUT, restante), SONDEO_MINIMO))
+        if http is None:
+            with httpx.Client(timeout=plazo) as propio:
+                return ClienteCambios(url, token, propio, dormir=dormir_acotado).corte()
+        antes = http.timeout
+        http.timeout = plazo
+        try:
+            return ClienteCambios(url, token, http, dormir=dormir_acotado).corte()
+        finally:
+            http.timeout = antes
+
+    return sondear
+
+
+def _corte_posterior(
+    sondear: Callable[[float], str],
+    anterior: str,
+    tope: int,
+    dormir: Callable[[float], None],
+    reloj: Callable[[], float] = time.monotonic,
+) -> str | None:
+    """Espera, como mucho `tope` segundos (EL_ESPERA_CORTE) de tiempo real (`reloj`), a que el
+    corte del PMS servido sea posterior a `anterior`, sondeando /v1/salud cada ESPERA_SONDEO
+    segundos. El tope cuenta también lo que tarda cada sondeo, y cada sondeo recibe lo que queda
+    (`sondear(restante)`, ver _sondeo_acotado): con un /v1/salud lento o colgado, la espera no
+    pasa del tope más SONDEO_TIMEOUT. Devuelve el corte nuevo, o None si no avanza en ese tiempo.
+    Los errores de la API (409, token, servidor caído antes del tope) se propagan. El mensaje de
+    la espera no da el instante del reloj ni la escala."""
+    limite = datetime.fromisoformat(anterior)
+    inicio = reloj()
+    avisado = False
+    while True:
+        try:
+            corte = sondear(max(tope - (reloj() - inicio), 0.0))
+        except _SinTiempo:
+            return None
+        if datetime.fromisoformat(corte) > limite:
+            return corte
+        transcurrido = reloj() - inicio
+        if transcurrido >= tope:
+            return None
+        if not avisado:
+            print(MENSAJE_ESPERA, file=sys.stderr, flush=True)
+            avisado = True
+        dormir(min(ESPERA_SONDEO, tope - transcurrido))
+
+
 def cargar_pms(
-    config: ConfigEL, reiniciar: bool = False, cliente_api: httpx.Client | None = None
+    config: ConfigEL,
+    reiniciar: bool = False,
+    cliente_api: httpx.Client | None = None,
+    dormir: Callable[[float], None] = time.sleep,
+    reloj: Callable[[], float] = time.monotonic,
 ) -> ResultadoCarga:
     """Carga incremental del PMS en raw_pms desde el origen configurado (pms o api). El orden
     importa: comprobar el origen (meta.carga), crear el pipeline y recuperar su estado del DWH,
-    y solo entonces construir la fuente."""
+    y solo entonces construir la fuente.
+
+    Pasadas de integridad: con el vivo del profesor en marcha, una reserva que cambia después del
+    corte de la sincronización no llega, pero sus noches sin cambios sí, y quedan sin su madre.
+    Si tras una pasada hay filas hijas sin madre (relaciones del contrato) cargadas en esta carga
+    (en cualquiera de sus pasadas), se hace otra, hasta PASADAS_MAXIMAS; las que vienen de una
+    carga anterior no piden otra pasada, pero se nombran igual. Desde la API, antes se espera a
+    que el corte avance (la pasada siguiente lee hasta el corte nuevo); sin avance no hay pasada
+    nueva. Si al final siguen, la carga no falla:
+    devuelve sus nombres para el AVISO, que dice qué hacer si persisten (CONSEJO_HUERFANAS)."""
     meta.comprobar(config.url_dwh)
     meta.comprobar_origen(config.url_dwh, config.origen, reiniciar)
-    instante = datetime.now(UTC)
-    detalle: dict = {}
+    cliente: ClienteCambios | None = None
+    hasta, tope = "", 0
     if config.origen == "api":
         cliente = ClienteCambios(config.api_url, config.api_token, cliente_api)
         try:
@@ -239,23 +391,60 @@ def cargar_pms(
                 raise TokenNoValido(FALTA_SIM_API_TOKEN) from None
             raise
         hasta = cliente.corte()
-        pipeline = crear_pipeline(NOMBRE_PMS, "raw_pms", config)
-        fuente = fuente_api(cliente, tablas, instante, hasta)
-        detalle = {"hasta": hasta}  # corte de esta sincronización: filas con updated_at < hasta
+        tope = espera_corte()  # se lee al empezar: un valor malo falla antes de cargar nada
     else:
         tablas = _tablas_pms(config)
-        pipeline = crear_pipeline(NOMBRE_PMS, "raw_pms", config)
-        fuente = fuente_pms(config.url_pms, tablas, instante)
-    return _ejecutar(
-        pipeline,
-        fuente,
-        list(tablas),
-        config.origen,
-        config,
-        reiniciar,
-        detalle_de=lambda t: detalle,
-        definiciones=_definiciones(tablas),
-    )
+    pipeline = crear_pipeline(NOMBRE_PMS, "raw_pms", config)
+    relaciones = relaciones_del_contrato()
+    definiciones = _definiciones(tablas)
+    total = ResultadoCarga()
+    pasada = 0
+    cargadas_en: list[datetime] = []  # el instante (_loaded_at) de cada pasada de esta carga
+    while True:
+        pasada += 1
+        instante = datetime.now(UTC)
+        cargadas_en.append(instante)
+        detalle: dict = {"pasada": pasada}
+        if cliente is not None:
+            fuente = fuente_api(cliente, tablas, instante, hasta)
+            detalle["hasta"] = hasta  # corte de esta pasada: filas con updated_at < hasta
+        else:
+            fuente = fuente_pms(config.url_pms, tablas, instante)
+        huerfanas: list[str] = []  # todas las relaciones con huérfanas: el detalle y el AVISO
+        de_esta: list[str] = []  # las que tienen huérfanas cargadas en esta carga: otra pasada
+
+        def al_terminar(huerfanas: list[str] = huerfanas, de_esta: list[str] = de_esta) -> dict:
+            de_esta.extend(
+                nombres(contar_huerfanas(config.url_dwh, relaciones, cargadas_en=cargadas_en))
+            )
+            huerfanas.extend(nombres(contar_huerfanas(config.url_dwh, relaciones)))
+            return {"huerfanas": list(huerfanas)} if huerfanas else {}
+
+        r = _ejecutar(
+            pipeline,
+            fuente,
+            list(tablas),
+            config.origen,
+            config,
+            reiniciar and pasada == 1,  # las pasadas siguientes continúan, no vuelven a vaciar
+            detalle_de=lambda t, d=detalle: d,
+            definiciones=definiciones,
+            al_terminar=al_terminar,
+        )
+        for t, n in r.filas.items():
+            # Una tabla en replace se relee entera en cada pasada: cuenta la última, no la suma.
+            relee = t in definiciones and definiciones[t][1] == "replace"
+            total.filas[t] = n if relee else total.filas.get(t, 0) + n
+        total.load_ids += r.load_ids
+        total.pasadas, total.huerfanas = pasada, huerfanas
+        if not de_esta or pasada >= PASADAS_MAXIMAS:
+            return total
+        if cliente is not None:  # sin cota superior (origen pms), la pasada siguiente sin esperar
+            sondear = _sondeo_acotado(config.api_url, config.api_token, cliente_api, dormir, reloj)
+            siguiente = _corte_posterior(sondear, hasta, tope, dormir, reloj)
+            if siguiente is None:
+                return total
+            hasta = siguiente
 
 
 def cargar_externas(

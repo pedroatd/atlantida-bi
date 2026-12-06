@@ -1,0 +1,7 @@
+# Nunca a git: lo que generan dbt y Dagster (el manifest, sus corridas) y el entorno de Python.
+.env
+target/
+logs/
+.dagster/
+.venv/
+__pycache__/

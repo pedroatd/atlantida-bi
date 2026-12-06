@@ -1,0 +1,52 @@
+# Ficha de tu proyecto (laboratorio L0). Sustituye cada COMPLETA y comprueba con
+#   make comprobar PROYECTO=<esta carpeta>
+# desde el kit del L0. La ficha resume tu documento de definición (docs/definicion.*): qué
+# preguntas responderá tu sistema de BI, quién decide con él y de qué datos sale.
+#
+# Un ejemplo de otro dominio, para ver la forma (no lo copies: el tuyo es otro):
+#
+#   version: 1
+#   nombre: Clínica veterinaria Huellas
+#   dominio: atención veterinaria de pequeños animales
+#   responsable: Ana Pérez
+#   preguntas:
+#     - ¿Qué servicios dejan más margen cada mes?
+#     - ¿Cuántos pacientes vuelven a su revisión en el plazo indicado?
+#     - ¿Qué franjas de la agenda se saturan y cuáles quedan vacías?
+#   actores:
+#     - nombre: Gerencia
+#       decisiones: [precio de los servicios, horario de apertura]
+#     - nombre: Recepción
+#       decisiones: [a quién recordar la revisión cada semana]
+#   fuentes:
+#     - nombre: agenda de citas
+#       tipo: original          # original (tuya), sintetica (la generas tú) o externa (pública)
+#       formato: CSV exportado del programa de citas
+#       procedencia: programa de gestión de la clínica
+#       licencia: uso interno, con permiso de la clínica
+#       personales: true        # nombres y teléfonos de los dueños
+#     - nombre: festivos locales
+#       tipo: externa
+#       formato: JSON de una API pública
+#       procedencia: portal de datos abiertos del ayuntamiento
+#       licencia: CC BY 4.0
+#       personales: false
+
+version: 1
+nombre: COMPLETA
+dominio: COMPLETA
+responsable: COMPLETA
+preguntas:          # al menos tres preguntas de negocio
+  - COMPLETA
+  - COMPLETA
+  - COMPLETA
+actores:            # quién usa el sistema y qué decide con él (al menos una decisión)
+  - nombre: COMPLETA
+    decisiones: [COMPLETA]
+fuentes:            # de dónde salen los datos
+  - nombre: COMPLETA
+    tipo: original
+    formato: COMPLETA
+    procedencia: COMPLETA
+    licencia: COMPLETA
+    personales: false

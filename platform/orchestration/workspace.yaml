@@ -1,0 +1,6 @@
+# La interfaz y el daemon no importan el código: lo piden al servidor gRPC de dagster-codigo.
+load_from:
+  - grpc_server:
+      host: dagster-codigo
+      port: 4000
+      location_name: atlantida

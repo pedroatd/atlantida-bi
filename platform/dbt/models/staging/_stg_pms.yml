@@ -52,7 +52,6 @@ models:
           - not_null:
               description: Avisa si falta la fecha de nacimiento de algún huésped.
               config: {severity: warn, tags: [defectos_origen]}
-      # Otras pruebas de los datos de origen son de la edición completa.
   - name: stg_pms__reservas
     columns:
       - {name: reserva_id, data_tests: [unique, not_null]}

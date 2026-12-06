@@ -4,6 +4,7 @@ Ejemplos (desde platform/ con Docker: make el; en el anfitrión: uv run atlantid
   atlantida-el cargar                 # incremental: solo lo nuevo o cambiado
   atlantida-el cargar --reiniciar     # borra lo cargado y el estado y empieza de cero
   atlantida-el estado                 # últimas cargas registradas en meta.carga
+  atlantida-el integridad             # ¿quedan en raw_pms filas sin su madre?
   atlantida-el airbyte aplicar [--config FICHERO]   # perfil full: Airbyte como código
 """
 
@@ -19,7 +20,7 @@ from .config import ConfigEL
 from .entorno import cargar_env_file
 from .errores import CambioDeOrigen, ErrorDeCarga, ReinicioNecesario, causa_raiz
 from .fuente_externa import ProveedorNoDisponible
-from .pipeline import ResultadoCarga, cargar_externas, cargar_pms
+from .pipeline import ResultadoCarga, aviso_huerfanas, cargar_externas, cargar_pms
 
 SALIDA_ERROR, SALIDA_REINICIO = 1, 3
 
@@ -37,6 +38,19 @@ def _estado(config: ConfigEL) -> int:
             f"{f['inicio'].astimezone(UTC):%Y-%m-%d %H:%M} UTC  {f['fuente']:<10} {f['tabla']:<20} "
             f"{f['estado']:<11} {f['filas'] if f['filas'] is not None else '-':>9}"
         )
+    return 0
+
+
+def _integridad(config: ConfigEL) -> int:
+    """Filas hijas de raw_pms sin su madre, por relación del contrato. Solo nombres: ni
+    recuentos, ni ids, ni valores. Sin el cerrojo: solo lee."""
+    from .integridad import contar_huerfanas, nombres, relaciones_del_contrato
+
+    huerfanas = nombres(contar_huerfanas(config.url_dwh, relaciones_del_contrato()))
+    if huerfanas:
+        print(f"AVISO integridad: filas sin su madre en {', '.join(huerfanas)}")
+        return SALIDA_ERROR
+    print("OK integridad: raw_pms sin huérfanas")
     return 0
 
 
@@ -112,6 +126,9 @@ def main(argv: list[str] | None = None) -> int:
         help="borra lo cargado y el estado incremental y carga desde cero",
     )
     sub.add_parser("estado", help="últimas cargas registradas en meta.carga")
+    sub.add_parser(
+        "integridad", help="comprueba que raw_pms no tiene filas sin su madre (claves del contrato)"
+    )
     ab = sub.add_parser("airbyte", help="perfil full: Airbyte configurado como código")
     ab.add_argument("accion", choices=["aplicar", "sincronizar", "quitar-ranura"])
     ab.add_argument(
@@ -128,14 +145,19 @@ def main(argv: list[str] | None = None) -> int:
             return _airbyte(args.accion, config, args.config)
         if args.orden == "estado":
             return _estado(config)
+        if args.orden == "integridad":
+            return _integridad(config)
+        aviso_pms = None
         with cerrojo(config.url_dwh):  # una sola ejecución a la vez escribe en el almacén
             if args.solo != "externas":
-                _informe(
-                    f"PMS (origen {config.origen})", cargar_pms(config, reiniciar=args.reiniciar)
-                )
+                r = cargar_pms(config, reiniciar=args.reiniciar)
+                _informe(f"PMS (origen {config.origen})", r)
+                aviso_pms = aviso_huerfanas(r)
             if args.solo != "pms":
                 r = cargar_externas(config, reiniciar=args.reiniciar)
                 _informe("Fuentes externas", r)
+        if aviso_pms:
+            print(aviso_pms)
         if args.solo != "pms" and (aviso := meta.aviso_rate_shopper(config.url_dwh)):
             print(aviso)
     except (CambioDeOrigen, ReinicioNecesario) as exc:

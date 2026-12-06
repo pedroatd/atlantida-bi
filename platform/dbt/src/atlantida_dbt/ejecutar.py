@@ -5,11 +5,10 @@ from __future__ import annotations
 import os
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from pathlib import Path
 
 from dbt.cli.main import dbtRunner, dbtRunnerResult
 
-from .rutas import PROYECTO, estado_prod
+from .rutas import PROYECTO, estado_prod, ruta_target
 
 
 class ErrorDbt(RuntimeError):
@@ -109,7 +108,7 @@ def dbt(
     ):
         from .estado import guardar_estado_prod  # estado importa este módulo
 
-        guardar_estado_prod(Path(combinado.get("DBT_TARGET_PATH") or PROYECTO / "target"))
+        guardar_estado_prod(ruta_target(combinado))
     if resultado.success and vacios:
         criterios = ", ".join(f"«{c}»" for c in vacios)
         if any("state:modified" in c for c in vacios):

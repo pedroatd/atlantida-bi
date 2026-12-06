@@ -1,0 +1,16 @@
+# Lo que declaras de la orquestación de tu proyecto: make comprobar mira que definiciones.py lo
+# cumple. Sustituye las tablas de ejemplo por las de tu contrato.yml del L3 y cada «COMPLETA».
+version: 1
+tablas:                        # una entrada por tabla de raw (las de tu contrato del L3)
+  mi_fichero:
+    latencia: 1 día            # cuánto admite el negocio que tarde un cambio del origen en marts
+    cron: "COMPLETA: minuto hora día-del-mes mes día-de-la-semana, como 45 3 * * *"
+    zona: "COMPLETA: zona horaria IANA del cron (execution_timezone), como Europe/Lisbon"
+  mi_tabla:
+    latencia: 1 día
+    cron: "COMPLETA: cuándo se carga"
+    zona: "COMPLETA: zona horaria IANA"
+job: diario                    # el job que cubre la carga y el modelo (y que lanza la planificación)
+vigilancia:
+  tipo: "COMPLETA: sensor o frescura"   # sobre al menos un asset de marts
+  motivo: "COMPLETA: por qué un sensor o una política de frescura, y sobre qué asset"

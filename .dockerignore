@@ -7,7 +7,6 @@
 **/.pytest_cache
 **/.ruff_cache
 book/
-!book/assets/paleta.json
 docs/
 .superpowers/
 .playwright-mcp/

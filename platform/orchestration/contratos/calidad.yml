@@ -1,0 +1,19 @@
+# Contrato de calidad de las cargas (data contract operativo, capítulo 15). Lo comprueban los
+# asset checks de Dagster sobre meta.carga y raw_ext. La ventana de frescura de cada tabla sale de
+# la latencia de los KPI que la usan (atlantida.yml); aquí solo el margen. Los umbrales son
+# genéricos: cámbialos y observa en Dagster qué checks cambian de estado.
+version: 1
+frescura:
+  # Margen sobre el periodo de la cadencia (diaria: 24 h + margen; semanal: 7 días + margen…).
+  margen_horas: 1
+volumen:
+  # Tablas que pueden estar vacías sin que sea un problema (destinos del reverse ETL).
+  pueden_estar_vacias: [guest_flag, rate_restriction]
+  # Tablas que cada carga sustituye enteras (instantáneas versionadas; rate_restriction, sin clave
+  # completa; guest_flag, cuyas marcas puede retirar el reverse ETL): pueden encoger sin que sea
+  # una pérdida (p. ej., tras make fuentes o al revertir una acción).
+  se_reemplazan: [istac_frontur, aemet_diario, festivos, bce_tipos, rate_restriction, guest_flag]
+cobertura_compset:
+  # Fracción mínima de días con informe del compset, por hotel y mes. Solo cuentan los meses
+  # completos: el mes en curso, con pocos días, daría avisos falsos.
+  minima: 0.9

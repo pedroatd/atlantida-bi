@@ -2,7 +2,7 @@
 
 Las instantáneas se vuelven a cargar enteras en cada ejecución (son pequeñas y su versión manda).
 El rate shopper es un proveedor poco fiable: responde 503 de vez en cuando, le faltan días,
-repite filas y cambió el formato de sus valores en algún momento. La carga reintenta, repasa
+repite filas y cambió el formato de sus datos desde cierta fecha. La carga reintenta, repasa
 los últimos días por si llegan tarde, guarda los valores como texto tal como llegan (staging los
 normaliza) y anota en meta.carga cuántas filas repetidas y huecos ha visto. Si no responde, se
 registra el error y el resto de la carga sigue."""

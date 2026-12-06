@@ -1,0 +1,3 @@
+# Los guiones de shell, siempre con finales de línea de Linux (LF), aunque el repositorio se
+# use desde Windows: con CRLF, sh diagnostico.sh falla con «$'\r': command not found».
+*.sh text eol=lf

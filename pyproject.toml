@@ -12,6 +12,7 @@ dev = [
   "atlantida-sources",
   "atlantida-el",
   "atlantida-dbt",
+  "atlantida-orq",
   "sqlfluff==4.4.0",
   "sqlfluff-templater-dbt==4.4.0",
 ]
@@ -24,6 +25,7 @@ members = [
   "platform/sources",
   "platform/el",
   "platform/dbt",
+  "platform/orchestration",
 ]
 
 [tool.uv.sources]
@@ -31,6 +33,7 @@ atlantida-def = { workspace = true }
 atlantida-sources = { workspace = true }
 atlantida-el = { workspace = true }
 atlantida-dbt = { workspace = true }
+atlantida-orq = { workspace = true }
 
 [tool.ruff]
 line-length = 100
@@ -42,10 +45,13 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.ruff.lint.per-file-ignores]
 # Pruebas con líneas largas (tablas y literales copiados tal cual).
 "platform/definicion/tests/test_logro.py" = ["E501"]
+# Modelos dbt y órdenes de una línea en las pruebas del kit del L5.
+"tests/test_laboratorio_kit_l05*.py" = ["E501"]
 "platform/sources/tests/test_fuentes_descargas.py" = ["E501"]
 "platform/sources/tests/test_fuentes_rate_shopper.py" = ["E501"]
 "platform/el/tests/*.py" = ["E501"]
 "platform/dbt/tests/*.py" = ["E501"]
+"platform/orchestration/tests/*.py" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = [
@@ -54,6 +60,7 @@ testpaths = [
   "platform/sources/tests",
   "platform/el/tests",
   "platform/dbt/tests",
+  "platform/orchestration/tests",
 ]
 pythonpath = ["."]
 addopts = "-m 'not red and not lento and not ollama and not superset and not navegador and not libro_render and not exportacion'"

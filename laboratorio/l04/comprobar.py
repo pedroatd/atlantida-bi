@@ -20,9 +20,14 @@ Pasos (dos órdenes de dbt, en el contenedor de la plataforma):
 2. test de las piezas: sus pruebas unitarias y las de datos (también las que comparan con otra
    pieza, como el puente frente a dim_huesped).
 
+dbt se ejecuta sobre el proyecto de la imagen (DBT_PROJECT_DIR). Si el proyecto dbt de tu clon
+(montado en /clon/dbt) no es el de la imagen, lo que pasa cuando make imagen no pudo construirla
+(por ejemplo, con un ref() roto), avisa antes del resumen: lo que sigue juzga la imagen anterior.
+
 Uso: python comprobar.py [--pieza PIEZA] [--proyecto DIR] [--dbt "atlantida-dbt dbt"]
-(PIEZA también en la variable L4_PIEZA). No importa el código de la plataforma: lee los resultados
-de dbt (target/run_results.json y target/manifest.json) y los ficheros de los modelos.
+[--clon DIR] (PIEZA también en la variable L4_PIEZA; DIR de --clon, en L4_CLON_DBT). No importa
+el código de la plataforma: lee los resultados de dbt (target/run_results.json y
+target/manifest.json) y los ficheros de los modelos.
 """
 
 from __future__ import annotations
@@ -34,6 +39,7 @@ import re
 import shlex
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 # En el orden en que se construyen (el puente lee dim_huesped).
@@ -45,6 +51,61 @@ CARPETA = Path("models/marts/core")
 FALLOS = {"fail", "error", "runtime error", "skipped"}
 # El mensaje de PostgreSQL cuando una pieza lee una relación que aún no está construida.
 FALTA_RELACION = re.compile(r'relation "[^"]+" does not exist')
+# Lo que se compara del proyecto dbt del clon con el de la imagen (L4_DBT del Makefile).
+ARBOL_DBT_L4 = ("models", "macros", "seeds", "snapshots", "dbt_project.yml")
+PERFILES = ("profiles.yml", "perfiles")  # de la imagen: no son del alumnado
+# Lo que no cuenta al comparar el árbol del clon con el de la imagen (no es contenido del proyecto).
+FUERA_DE_LA_HUELLA = frozenset({"target", "logs", "__pycache__", ".venv", *PERFILES})
+AVISO_IMAGEN = (
+    "AVISO imagen: la imagen no tiene tus últimos cambios del proyecto dbt (¿make imagen no pudo "
+    "construirla? mira su AVISO, corrige y repite; si no dio ninguno, make imagen FORZAR=1): lo "
+    "de abajo juzga la imagen anterior"
+)
+
+
+def _ficheros(raiz: Path, entradas: Sequence[str]) -> dict[str, bytes]:
+    """Ruta relativa → contenido de cada fichero de las entradas (ficheros o carpetas) de raiz,
+    sin lo de FUERA_DE_LA_HUELLA ni los .pyc."""
+    salida: dict[str, bytes] = {}
+    for entrada in entradas:
+        origen = raiz / entrada
+        candidatos = sorted(origen.rglob("*")) if origen.is_dir() else [origen]
+        for f in candidatos:
+            relativa = f.relative_to(raiz)
+            if not f.is_file() or f.suffix == ".pyc" or FUERA_DE_LA_HUELLA & set(relativa.parts):
+                continue
+            salida[relativa.as_posix()] = f.read_bytes()
+    return salida
+
+
+def huella_arbol(raiz: Path, entradas: Sequence[str]) -> str:
+    """Huella (sha256) de las rutas relativas y el contenido de las entradas de raiz."""
+    import hashlib
+
+    h = hashlib.sha256()
+    for ruta, contenido in sorted(_ficheros(raiz, entradas).items()):
+        h.update(ruta.encode() + b"\0" + hashlib.sha256(contenido).digest())
+    return h.hexdigest()
+
+
+def aviso_imagen(dbt_clon: Path, dbt_imagen: Path) -> str | None:
+    """AVISO_IMAGEN si el proyecto dbt del clon (ARBOL_DBT_L4) no es el de la imagen; None si es
+    el mismo o si no hay clon con el que comparar (fuera de make l4-comprobar)."""
+    if not dbt_clon.is_dir() or not dbt_imagen.is_dir():
+        return None
+    if _visibles(dbt_clon) != _visibles(dbt_imagen):
+        return AVISO_IMAGEN
+    return None
+
+
+def _visibles(raiz: Path) -> dict[str, bytes]:
+    """Los ficheros de ARBOL_DBT_L4 sin los ocultos (.DS_Store, una carpeta .x) ni las copias de
+    un editor (x.sql~): make imagen decide con git, que no los ve, así que no cuentan."""
+    return {
+        ruta: contenido
+        for ruta, contenido in _ficheros(raiz, ARBOL_DBT_L4).items()
+        if not any(p.startswith(".") or p.endswith("~") for p in ruta.split("/"))
+    }
 
 
 def _pieza_de(uid: str, nodo: dict, piezas: tuple[str, ...]) -> list[str]:
@@ -168,6 +229,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--dbt", default="atlantida-dbt dbt", help="orden de dbt (por omisión, %(default)s)"
     )
+    ap.add_argument(
+        "--clon",
+        type=Path,
+        default=Path(os.environ["L4_CLON_DBT"]) if os.environ.get("L4_CLON_DBT") else None,
+        help="el proyecto dbt de tu clon, para avisar si la imagen no lo tiene",
+    )
     a = ap.parse_args(argv)
     if a.pieza and a.pieza not in PIEZAS:
         print(
@@ -194,6 +261,8 @@ def main(argv: list[str] | None = None) -> int:
             except OSError:
                 pass
     orden = shlex.split(a.dbt)
+    # Si la imagen no tiene los cambios del clon, se avisa antes del resumen (dbt juzga la imagen).
+    aviso = aviso_imagen(a.clon, a.proyecto) if a.clon is not None else None
 
     def construir(con_padres: bool) -> list[str]:
         return [
@@ -208,6 +277,8 @@ def main(argv: list[str] | None = None) -> int:
         args = pasos.pop(0)
         rr = _dbt(orden, args, a.proyecto)
         if rr is None:
+            if aviso:
+                print(f"\n{aviso}")
             print(
                 "\ndbt no ha llegado a ejecutar nada (mira su mensaje de arriba: suele ser un "
                 "error de sintaxis o de Jinja en un modelo). Corrígelo y vuelve a comprobar.",
@@ -226,6 +297,8 @@ def main(argv: list[str] | None = None) -> int:
     manifest = _leer_json(a.proyecto / "target/manifest.json")
     veredictos = resumir({"results": resultados}, esqueletos, manifest, todas)
     ancho = max(len(p) for p, _ in veredictos)
+    if aviso:
+        print(f"\n{aviso}")
     print("\nLaboratorio L4, parte guiada:")
     for p, v in veredictos:
         print(f"  {p:<{ancho}}  {v}")

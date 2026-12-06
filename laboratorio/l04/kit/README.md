@@ -33,11 +33,11 @@ kit del L3 está en otro sitio, añade `L3_KIT=ruta/al/l03-kit` a cada orden.
    de `raw`, con `seudonimo('columna')` en cada dato personal), `models/marts/plantilla_dim.sql`
    y `models/marts/plantilla_fct.sql`. Quita la llamada a `hueco(…)` al completar cada una y
    borra las plantillas que no uses: mientras sigan, `make dbt` dice qué falta en cada una.
-5. Si una dimensión guarda historia, completa `snapshots/plantilla.yml` y ejecuta `make snapshot`
-   después de cada carga del L3: solo ve los cambios entre dos ejecuciones. Ver «La historia
-   SCD2».
-6. `make dbt` ejecuta `dbt build` (modelos, *snapshots* y pruebas); `make dbt ARGS="run -s
+5. `make dbt` ejecuta `dbt build` (modelos, *snapshots* y pruebas); `make dbt ARGS="run -s
    dim_cliente"` ejecuta otra orden de dbt.
+6. Si una dimensión guarda historia, completa `snapshots/plantilla.yml` y ejecuta `make snapshot`
+   después de `make dbt`, que crea las vistas de *staging* que lee, y de cada carga del L3: solo
+   ve los cambios entre dos ejecuciones. Ver «La historia SCD2».
 7. Declara tu modelo en `modelo.yml` (ver «Lo que comprueba `make comprobar`») y ejecuta
    `make comprobar`.
 
@@ -57,9 +57,9 @@ las lista. Para mirar el resultado a mano, `make psql` en el kit del L3 y, dentr
   L3 unas filas (el atributo SCD2 y, con `strategy: timestamp`, también su columna de última
   modificación, con un instante posterior); si sale de la base de origen, un `update` en un
   `.sql` propio aplicado con `make -C ../l03-kit origen F="$PWD/mis_cambios.sql"`. Después,
-  `make -C ../l03-kit cargar`, `make snapshot` y `make dbt`. El SQL de cambios del proyecto de
-  ejemplo (`prestamos_cambios.sql`) solo cambia filas de hechos: no da historia a ninguna
-  dimensión.
+  `make -C ../l03-kit cargar`, `make dbt`, `make snapshot` y otra vez `make dbt`. El SQL de
+  cambios del proyecto de ejemplo (`prestamos_cambios.sql`) solo cambia filas de hechos: no da
+  historia a ninguna dimensión.
 - **Los borrados.** Con `disposicion: merge`, una fila borrada en el origen sigue en `raw` (el
   comprobador del L3 lo avisa) y, por tanto, en tus hechos. Decide si te importa y dilo en tu
   nota (o usa `replace` en el L3).

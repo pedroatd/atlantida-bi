@@ -19,12 +19,14 @@ COPY platform/definicion/pyproject.toml platform/definicion/README.md platform/d
 COPY platform/sources/pyproject.toml platform/sources/README.md platform/sources/
 COPY platform/el/pyproject.toml platform/el/README.md platform/el/
 COPY platform/dbt/pyproject.toml platform/dbt/README.md platform/dbt/
+COPY platform/orchestration/pyproject.toml platform/orchestration/README.md platform/orchestration/
 # Paquete que se instala con sus dependencias: el de Dagster, que arrastra todos los demás, o, en
 # una copia sin orquestación (la edición del alumnado llega por etapas), el más alto de los que
 # tiene: el de dbt (que arrastra el de las cargas) o, sin dbt, el de las cargas. Cada ARG de un
 # bloque, después, sustituye al anterior.
 ARG PAQUETE=atlantida-el
 ARG PAQUETE=atlantida-dbt
+ARG PAQUETE=atlantida-orq
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --package "$PAQUETE" --no-editable --no-install-workspace
 # 2) Paquetes del proyecto (instalación no editable).
@@ -34,6 +36,7 @@ COPY platform/el platform/el
 # Solo el código del paquete: los modelos, macros, semillas… van a la imagen final (abajo), así que
 # editar un modelo no invalida esta capa ni la instalación de los paquetes.
 COPY platform/dbt/src platform/dbt/src
+COPY platform/orchestration platform/orchestration
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --package "$PAQUETE" --no-editable
 
@@ -57,6 +60,8 @@ COPY --chown=atlantida platform/dbt/seeds /opt/atlantida/dbt/seeds
 COPY --chown=atlantida platform/dbt/snapshots /opt/atlantida/dbt/snapshots
 COPY --chown=atlantida platform/dbt/pruebas /opt/atlantida/dbt/pruebas
 COPY --chown=atlantida platform/dbt/perfiles /opt/atlantida/dbt/perfiles
+# Configuración de la instancia de Dagster (solo lectura).
+COPY --chown=atlantida platform/orchestration/dagster.yaml platform/orchestration/workspace.yaml /opt/dagster/home/
 USER atlantida
 WORKDIR /opt/atlantida/dbt
 # Manifest del código (dbt parse, sin base de datos ni secretos): lo leen Dagster (assets, checks y

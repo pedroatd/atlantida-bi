@@ -1,0 +1,5 @@
+# Nunca a git: tus claves de API y el entorno de Python. (externas/ sí se versiona en el
+# repositorio de tu proyecto: es la instantánea que reproduce tus datos.)
+.env
+.venv/
+__pycache__/

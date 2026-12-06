@@ -1,42 +1,44 @@
--- Laboratorio L4, pieza 1: la tabla puente entre reservas y huéspedes (cap. 8, «Tablas puente»).
--- Grano: una fila por cada fila de stg_pms__reservas_huespedes (el titular y sus acompañantes);
--- ninguna fila del origen se pierde. Las columnas, sus tipos y su orden ya están y no cambian: lo
--- que las lee aguas abajo (y las pruebas) cuenta con ellos. Mientras tanto el modelo compila y
--- devuelve cero filas. Resuelve cada hueco «-- COMPLETA», borra su marca y quita el «where false».
--- Comprueba con make -C platform l4-comprobar PIEZA=brg_reserva_huesped.
-with reservas_huespedes as (
+-- Tabla puente reserva ↔ huéspedes (titular y acompañantes). factor_ponderacion reparte cada
+-- reserva entre sus huéspedes (suma 1) para no contarla varias veces al sumar por huésped.
+-- es_titular distingue al titular: los indicadores de repetición cuentan solo titulares.
+-- Cada huésped apunta a la versión de dim_huesped vigente cuando se hizo la reserva. Ninguna fila
+-- del origen se pierde: un huésped sin ficha (o sin reserva conocida) va al miembro desconocido −1,
+-- y el reparto del peso cuenta todas las filas de la reserva.
+with rh as (
     select * from {{ ref('stg_pms__reservas_huespedes') }}
 ),
 
 reservas as (
-    select * from {{ ref('stg_pms__reservas') }}
+    select
+        reserva_id,
+        reservada_en
+    from {{ ref('stg_pms__reservas') }}
 ),
 
--- La ficha del PMS → su huésped en el golden record (resuelto en int_huespedes_grupos).
-fichas as (
-    select * from {{ ref('int_huespedes_grupos') }}
+grupos as (
+    select
+        huesped_id,
+        huesped_golden_id
+    from {{ ref('int_huespedes_grupos') }}
 ),
 
--- Las versiones de la dimensión del huésped (cap. 8, «Dimensiones lentamente cambiantes»).
-huespedes as (
+versiones as (
     select * from {{ ref('dim_huesped') }}
+    where huesped_sk <> -1
 )
 
 select
-    cast(rh.reserva_id as bigint) as reserva_id,
-    cast(rh.huesped_id as bigint) as huesped_id,
-    -- COMPLETA: el huésped del golden record de cada ficha; una ficha sin él va al miembro
-    -- desconocido, la clave -1 (cap. 8, «Miembros especiales»).
-    cast(null as bigint) as huesped_golden_id,
-    -- COMPLETA: la versión de dim_huesped vigente cuando se hizo la reserva (sus intervalos son
-    -- semiabiertos: desde incluido, hasta excluido); sin versión, el miembro desconocido.
-    cast(null as bigint) as huesped_sk,
-    cast(rh.es_titular as boolean) as es_titular,
-    -- COMPLETA: la parte de la reserva que corresponde a cada huésped, para que una medida de la
-    -- reserva sumada por huésped no se cuente varias veces: el factor de ponderación suma 1 en
-    -- cada reserva (cap. 8, «Tablas puente»).
-    cast(null as numeric) as factor_ponderacion
-from reservas_huespedes as rh
--- COMPLETA: une las reservas (su instante de reserva), las fichas y las versiones del huésped sin
--- perder ninguna fila del origen.
-where false
+    rh.reserva_id,
+    rh.huesped_id,
+    coalesce(g.huesped_golden_id, -1) as huesped_golden_id,
+    coalesce(v.huesped_sk, -1) as huesped_sk,
+    rh.es_titular,
+    1.0 / count(*) over (partition by rh.reserva_id) as factor_ponderacion
+from rh
+left join reservas as r on rh.reserva_id = r.reserva_id
+left join grupos as g on rh.huesped_id = g.huesped_id
+left join versiones as v
+    on
+        g.huesped_golden_id = v.huesped_golden_id
+        and r.reservada_en >= v.valido_desde
+        and r.reservada_en < v.valido_hasta

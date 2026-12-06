@@ -24,8 +24,10 @@ export ATLANTIDA_REV := $(shell r=$$(git describe --always --dirty 2>/dev/null |
 	@echo "Creado .env a partir de .env.example"
 	@./scripts/sal_seudonimo.sh .env
 
+# Una orden con dos líneas de ayuda sale una vez, en su sitio, con la última (la de una capa
+# posterior, que amplía la de su capa).
 help: ## Muestra esta ayuda
-	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-13s %s\n",$$1,$$2}'
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{if(!($$1 in t))o[++n]=$$1; t[$$1]=$$2} END{for(i=1;i<=n;i++)printf "  %-13s %s\n",o[i],t[o[i]]}'
 
 comprobar-env: .env
 	@./scripts/completar_env.sh .env .env.example
@@ -43,8 +45,9 @@ up: comprobar-env imagen ## Levanta la plataforma (PROFILE=lite|ai|full)
 	$(COMPOSE) up -d
 	PROFILE=$(PROFILE) ESPERA_MAX_SEGUNDOS=300 ./scripts/esperar_sanos.sh
 
+# Por scripts/rol_pms.sh: si Docker pierde la salida de un contenedor tan breve, no espera siempre.
 roles-pms: ## Crea o actualiza los roles de acceso al PMS de esta copia de la plataforma (idempotente; lo hace make up)
-	@$(TODOS) --progress quiet run --rm pms-el-rol
+	@COMPOSE="$(TODOS)" ./scripts/rol_pms.sh pms-el-rol
 
 migrar: ## Aplica al DWH los esquemas, roles y permisos de esta versión (idempotente; lo hace make up)
 	@$(COMPOSE) exec -T dwh bash -s < scripts/migrar_dwh.sh
@@ -73,6 +76,7 @@ smoke: ## Prueba de humo de los servicios que trae esta copia de la plataforma
 	./scripts/smoke_h01.sh
 	$(SMOKE_API_PROFESOR)
 	./scripts/smoke_h04.sh
+	./scripts/smoke_h05.sh
 
 
 el: comprobar-env imagen roles-pms ## Carga el PMS y las fuentes externas en el DWH (ORIGEN=pms|api; REINICIAR=1 desde cero; SOLO=pms|externas)
@@ -98,10 +102,28 @@ l3-comprobar: comprobar-env imagen ## L3 (opcional): ejecuta dos veces el tercer
 # pruebas, y resume cada pieza. La pieza viaja como variable de entorno: el shell no la interpreta.
 # DBT_TARGET=prod (ENTORNO no se aplica): las piezas y sus padres se construyen y se prueban en
 # los esquemas que llena make pipeline y que leen los marts, no en los dev_* de ENTORNO=dev.
-L4_MONTAJE = -v $(abspath ../laboratorio):/laboratorio:ro
+# El proyecto dbt del clon (L4_DBT, de solo lectura en /clon/dbt) solo se compara con el de la
+# imagen: si make imagen no pudo construirla, el comprobador avisa de que juzga la anterior.
+L4_DBT = models macros seeds snapshots dbt_project.yml
+L4_MONTAJE = -v $(abspath ../laboratorio):/laboratorio:ro $(foreach d,$(L4_DBT),-v $(abspath dbt/$(d)):/clon/dbt/$(d):ro)
 l4-comprobar: export L4_PIEZA = $(PIEZA)
 l4-comprobar: comprobar-env imagen ## L4: construye y prueba las piezas del modelo (PIEZA=dim_huesped: solo una) y dice OK, sin completar o FALLA
-	$(ELT_RUN) -e DBT_TARGET=prod -e L4_PIEZA $(L4_MONTAJE) elt python /laboratorio/l04/comprobar.py
+	$(ELT_RUN) -e DBT_TARGET=prod -e L4_PIEZA $(L4_MONTAJE) elt python /laboratorio/l04/comprobar.py --clon /clon/dbt
+
+# Laboratorio L5: el comprobador de la parte guiada (../laboratorio/l05/comprobar.py) ejecuta las
+# pruebas de las tres piezas de la orquestación sobre el código del clon: orchestration/ se monta de
+# solo lectura en /orq, por delante del paquete de la imagen (PYTHONPATH), y los contratos se leen
+# de /orq/contratos. Sin reconstruir la imagen (si es de una etapa anterior, lo dice) ni ejecutar
+# cargas ni dbt (--no-deps: no arranca las bases de datos): usa el manifest de dbt que trae la
+# imagen. La pieza viaja como variable de entorno.
+L5_MONTAJE = -v $(abspath orchestration):/orq:ro -v $(abspath ../laboratorio):/laboratorio:ro
+l5-comprobar: export L5_PIEZA = $(PIEZA)
+l5-comprobar: comprobar-env ## L5: prueba las piezas de la orquestación (PIEZA=traductor|planes|reloj: solo una) y dice OK, sin completar o FALLA
+	$(ELT_RUN) --no-deps -e PYTHONPATH=/orq/src -e PYTHONDONTWRITEBYTECODE=1 -e L5_PIEZA $(L5_MONTAJE) elt python /laboratorio/l05/comprobar.py
+
+l5-nodo: export L5_NODO = $(NODO)
+l5-nodo: comprobar-env ## L5: imprime un nodo del manifest de dbt de la imagen, lo que recibe el traductor (NODO=stg_pms__reservas)
+	@$(ELT_RUN) --no-deps -e PYTHONPATH=/orq/src -e PYTHONDONTWRITEBYTECODE=1 -e L5_NODO $(L5_MONTAJE) elt python /laboratorio/l05/nodo.py
 
 ENTORNO ?= prod
 # make pipeline: carga y almacén; con la capa de IA, también las reseñas (la última definición manda).
@@ -162,7 +184,22 @@ airbyte-proyecto: comprobar-env ## Perfil full: aplica CONFIG (por omisión, la 
 	ip=$$(docker inspect $$base --format "{{(index .NetworkSettings.Networks \"$$red\").IPAddress}}"); \
 	set -a; . ./.env; [ -f $(KIT_L3)/.env ] && . $(KIT_L3)/.env; set +a; cd .. && AIRBYTE_ORIGEN_HOST=$$ip AIRBYTE_DESTINO_HOST=$$ip uv run atlantida-el airbyte aplicar --config $(abspath $(or $(CONFIG),$(KIT_L3)/airbyte.yml))
 
+JOB ?= pipeline_diario
 
+orquestar: comprobar-env ## Lanza un job de Dagster por la cola (JOB=pipeline_diario|compset_semanal|cierre_mensual) y espera el resultado
+	$(COMPOSE) exec -T -e DAGSTER_URL_PUBLICA=http://localhost:$(or $(DAGSTER_PORT),$(shell sed -n 's/^DAGSTER_PORT=//p' .env 2>/dev/null | head -n1),3000) dagster-codigo atlantida-orq lanzar --job $(JOB) --esperar
+
+orquestar-ui: orquestar ## Igual que orquestar (la corrida se ve en la interfaz de Dagster, puerto 3000)
+
+QUE ?= sensor
+
+orquestar-activar: comprobar-env ## Activa en Dagster el sensor del reloj simulado (QUE=sensor) o las planificaciones (QUE=planificaciones)
+	@COMPOSE="$(COMPOSE)" ./scripts/automatizacion.sh activar $(QUE)
+
+
+
+orquestar-parar: comprobar-env ## Detiene en Dagster el sensor del reloj simulado y todas las planificaciones
+	@COMPOSE="$(COMPOSE)" ./scripts/automatizacion.sh parar $(if $(filter alertas,$(QUE)),alertas,)
 
 
 
@@ -183,7 +220,9 @@ docs: comprobar-env imagen ## Documentación de dbt (catálogo y linaje) en plat
 .PHONY: dbt pipeline docs
 .PHONY: el-estado l3-cargador l3-comprobar
 .PHONY: l4-comprobar
+.PHONY: l5-comprobar l5-nodo
 .PHONY: airbyte-instalar airbyte-configurar airbyte-sincronizar airbyte-quitar-ranura airbyte-proyecto
+.PHONY: orquestar orquestar-ui orquestar-activar orquestar-parar
 
 # Órdenes de capas que esta copia no tiene (la edición del alumnado llega por etapas): de quién es
 # o con qué laboratorio llega. En la edición completa existen todas y esta regla no se usa con
@@ -195,8 +234,8 @@ ORDENES_DE_CAPA := seed:profesor reseed:profesor vivo:profesor vivo-parar:profes
   ia-modelo:L8 ia-evaluar:L8 preguntar:L8 superset:L9 informes:L9 informes-parar:L9 alertas:L11 \
   accion:L11 accion-estado:L11 revertir:L11 impacto:L11 airbyte-instalar:L3 airbyte-configurar:L3 \
   airbyte-sincronizar:L3 airbyte-quitar-ranura:L3 airbyte-proyecto:L3 el-estado:L3 l3-cargador:L3 \
-  l3-comprobar:L3 l4-comprobar:L4 openmetadata-instalar:L6 openmetadata-ingestar:L6 \
-  openmetadata-quitar:L6
+  l3-comprobar:L3 l4-comprobar:L4 l5-comprobar:L5 l5-nodo:L5 l6-comprobar:L6 openmetadata-instalar:L6 \
+  openmetadata-ingestar:L6 openmetadata-quitar:L6 l7-comprobar:L7 l8-comprobar:L8 l9-comprobar:L9 dash:L10 l10-comprobar:L10 alertas-historial:L11 accion-ejercicio:L11 pms-practicas:L11 psql-pms-practicas:L11 l11-comprobar:L11
 .DEFAULT:
 	@d=$$(printf '%s\n' $(ORDENES_DE_CAPA) | sed -n 's/^$@://p'); \
 	case "$$d" in \

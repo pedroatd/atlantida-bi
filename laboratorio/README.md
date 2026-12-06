@@ -2,16 +2,28 @@
 
 Cada laboratorio del libro trabaja primero sobre la plataforma de Atlántida Hoteles y después pide
 transferir lo aprendido a **tu propio proyecto**. Esta carpeta guarda los kits de esa transferencia:
-cada uno es autónomo (no necesita la plataforma ni su código), trae plantillas con huecos que
+cada uno es autónomo (no importa el código de la plataforma; el del L1 puede, además, perfilar tu clon de Atlántida si se lo indicas), trae plantillas con huecos que
 completas tú y pruebas que te dicen cuándo has terminado. La solución de tu proyecto no está en
 ningún kit: la construyes tú.
 
+- [`l00/kit/`](l00/kit/README.md), **L0 · Puesta en marcha**: el diagnóstico de tu equipo y el
+  repositorio de tu proyecto, con su ficha (`proyecto.yml`).
+- [`l01/kit/`](l01/kit/README.md), **L1 · Explorar los datos**: el perfil de tus datos de origen,
+  su diccionario de datos y tus hallazgos de calidad.
+- [`l02/kit/`](l02/kit/README.md), **L2 · Fuentes externas**: el catálogo de tus fuentes externas,
+  sus instantáneas versionadas y su paso al kit del L3.
 - [`l03/kit/`](l03/kit/README.md), **L3 · Carga en crudo**: una base nueva y la carga en crudo
   (con dlt) de tus ficheros y de tu base operacional.
 
 
 - [`l04/kit/`](l04/kit/README.md), **L4 · Modelo dimensional**: con dbt, sobre la carga del L3,
   *staging* con los datos personales seudonimizados, la historia SCD2 y tus dimensiones y hechos.
+
+
+
+- [`l05/kit/`](l05/kit/README.md), **L5 · Orquestación**: con Dagster, la carga del L3 y el
+  modelo del L4 como un solo grafo de assets, con su job, su planificación, reintentos y la
+  vigilancia de *marts*.
 
 
 El libro enlaza cada kit como descarga (`lNN-kit.zip`, con el número del laboratorio); también

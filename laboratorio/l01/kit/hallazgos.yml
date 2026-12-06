@@ -1,0 +1,25 @@
+# Hallazgos de la exploración (laboratorio L1): lo que has visto en los datos que afecta a su
+# calidad, con su evidencia y lo que harás. Al menos tres. Comprueba la forma con
+# `make comprobar-hallazgos HALLAZGOS=este-fichero.yml` (o, con tu diccionario, `make comprobar`).
+#
+# Cada hallazgo lleva:
+# tabla        la tabla, tal como sale en el perfil
+# columna      opcional: la columna, si el hallazgo es de una sola
+# dimension    exactitud, completitud, consistencia, actualidad, unicidad o validez
+# descripcion  qué has visto, en una o dos frases
+# evidencia    cómo se ve: una consulta SQL que lo muestra o una métrica del perfil
+# decision     qué harás y dónde (staging, el modelo, una prueba, el origen, o nada y por qué)
+# alcance      opcional: cuánto afecta, para priorizar («312 filas, el 0,4 %»)
+#
+# Ejemplo (de otro dominio: una tienda en línea); copia el formato, no el contenido:
+# - tabla: pedido
+#   columna: importe_total
+#   dimension: validez
+#   descripcion: Hay pedidos con importe negativo que no son devoluciones.
+#   evidencia: "select count(*) from raw.pedido where importe_total < 0
+#     and tipo is distinct from 'devolucion'"
+#   alcance: 312 pedidos, el 0,4 %
+#   decision: En staging se marcan como no válidos y se excluyen de las ventas; se avisa al equipo
+#     de la tienda para que lo corrija en el origen.
+version: 1
+hallazgos: []
